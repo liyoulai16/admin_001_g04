@@ -5,7 +5,7 @@ from config import *
 from map import GameMap
 from enemy import Enemy, EnemySpawner
 from tower import Tower, TowerManager
-from ui import UI
+from ui import UI, get_chinese_font
 from skill import SkillManager
 from trap import TrapManager
 
@@ -16,7 +16,8 @@ class TowerDefenseGame:
         self.screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
         pygame.display.set_caption(TITLE)
         self.clock = pygame.time.Clock()
-        self.font = pygame.font.Font(None, 36)
+        self.font = get_chinese_font(36)
+        self.small_font = get_chinese_font(24)
         
         # 游戏状态
         self.game_state = MENU
@@ -305,8 +306,7 @@ class TowerDefenseGame:
             self.game_state = MENU
     
     def handle_playing_click(self, pos):
-        # 检查UI点击
-        if pos[1] >= SCREEN_HEIGHT - 100:
+        if pos[1] >= SCREEN_HEIGHT - UI_HEIGHT:
             self.ui.handle_click(pos)
             return
         
