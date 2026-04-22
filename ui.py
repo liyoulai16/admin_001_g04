@@ -1,0 +1,237 @@
+import pygame
+from config import *
+
+
+class UI:
+    def __init__(self, game):
+        self.game = game
+        self.font = pygame.font.Font(None, 32)
+        self.small_font = pygame.font.Font(None, 24)
+        
+        self.tower_buttons = []
+        self.skill_buttons = []
+        self.trap_buttons = []
+        self.setup_buttons()
+    
+    def setup_buttons(self):
+        btn_width = 60
+        btn_height = 60
+        btn_spacing = 10
+        start_x = 10
+        start_y = SCREEN_HEIGHT - 90
+        
+        for i, (tower_type, config) in enumerate(TOWER_TYPES.items()):
+            btn_rect = pygame.Rect(start_x + i * (btn_width + btn_spacing), start_y, btn_width, btn_height)
+            self.tower_buttons.append({
+                "rect": btn_rect,
+                "type": tower_type,
+                "config": config
+            })
+        
+        skill_start_x = len(TOWER_TYPES) * (btn_width + btn_spacing) + start_x + 20
+        for i, (skill_type, config) in enumerate(SKILLS.items()):
+            btn_rect = pygame.Rect(skill_start_x + i * (btn_width + btn_spacing), start_y, btn_width, btn_height)
+            self.skill_buttons.append({
+                "rect": btn_rect,
+                "type": skill_type,
+                "config": config
+            })
+        
+        trap_start_x = skill_start_x + len(SKILLS) * (btn_width + btn_spacing) + 20
+        for i, (trap_type, config) in enumerate(TRAP_TYPES.items()):
+            btn_rect = pygame.Rect(trap_start_x + i * (btn_width + btn_spacing), start_y, btn_width, btn_height)
+            self.trap_buttons.append({
+                "rect": btn_rect,
+                "type": trap_type,
+                "config": config
+            })
+        
+        wave_btn_x = SCREEN_WIDTH - 150
+        self.wave_button = pygame.Rect(wave_btn_x, start_y, 140, btn_height)
+        
+        self.pause_button = pygame.Rect(wave_btn_x - 70, start_y, 60, btn_height)
+    
+    def draw(self, screen):
+        pygame.draw.rect(screen, DARK_GRAY, (0, SCREEN_HEIGHT - 100, SCREEN_WIDTH, 100))
+        
+        self.draw_hud(screen)
+        self.draw_tower_buttons(screen)
+        self.draw_skill_buttons(screen)
+        self.draw_trap_buttons(screen)
+        self.draw_wave_button(screen)
+        
+        if self.game.selected_tower:
+            self.draw_tower_info(screen, self.game.selected_tower)
+    
+    def draw_hud(self, screen):
+        gold_text = self.font.render(f"金币: {self.game.gold}", True, YELLOW)
+        screen.blit(gold_text, (20, 10))
+        
+        lives_text = self.font.render(f"生命: {self.game.lives}", True, RED)
+        screen.blit(lives_text, (180, 10))
+        
+        wave_text = self.font.render(f"波次: {self.game.wave}/{MAX_WAVES}", True, WHITE)
+        screen.blit(wave_text, (350, 10))
+        
+        score_text = self.font.render(f"得分: {self.game.score}", True, GREEN)
+        screen.blit(score_text, (550, 10))
+        
+        if self.game.paused:
+            pause_text = self.font.render("已暂停 - 按空格键继续", True, YELLOW)
+            screen.blit(pause_text, (SCREEN_WIDTH // 2 - 150, 50))
+    
+    def draw_tower_buttons(self, screen):
+        for btn in self.tower_buttons:
+            color = btn["config"]["color"]
+            pygame.draw.rect(screen, color, btn["rect"])
+            pygame.draw.rect(screen, WHITE, btn["rect"], 2)
+            
+            if self.game.selected_tower_type == btn["type"]:
+                pygame.draw.rect(screen, YELLOW, btn["rect"], 4)
+            
+            cost_text = self.small_font.render(str(btn["config"]["cost"]), True, WHITE)
+            cost_rect = cost_text.get_rect(center=(btn["rect"].centerx, btn["rect"].bottom - 15))
+            screen.blit(cost_text, cost_rect)
+            
+            name_text = self.small_font.render(btn["config"]["name"], True, WHITE)
+            screen.blit(name_text, (btn["rect"].x, btn["rect"].y - 20))
+    
+    def draw_skill_buttons(self, screen):
+        current_time = pygame.time.get_ticks()
+        
+        for btn in self.skill_buttons:
+            skill_type = btn["type"]
+            cooldown_remaining = self.game.skill_manager.get_cooldown_remaining(skill_type, current_time)
+            config = btn["config"]
+            
+            if cooldown_remaining > 0:
+                pygame.draw.rect(screen, GRAY, btn["rect"])
+                cooldown_text = self.small_font.render(f"{cooldown_remaining // 1000}s", True, WHITE)
+                cooldown_rect = cooldown_text.get_rect(center=btn["rect"].center)
+                screen.blit(cooldown_text, cooldown_rect)
+            else:
+                pygame.draw.rect(screen, config["color"], btn["rect"])
+                cost_text = self.small_font.render(str(config["cost"]), True, WHITE)
+                cost_rect = cost_text.get_rect(center=(btn["rect"].centerx, btn["rect"].bottom - 15))
+                screen.blit(cost_text, cost_rect)
+            
+            pygame.draw.rect(screen, WHITE, btn["rect"], 2)
+            name_text = self.small_font.render(config["name"], True, WHITE)
+            screen.blit(name_text, (btn["rect"].x, btn["rect"].y - 20))
+    
+    def draw_trap_buttons(self, screen):
+        for btn in self.trap_buttons:
+            color = btn["config"]["color"]
+            pygame.draw.rect(screen, color, btn["rect"])
+            pygame.draw.rect(screen, WHITE, btn["rect"], 2)
+            
+            if self.game.selected_trap_type == btn["type"]:
+                pygame.draw.rect(screen, PURPLE, btn["rect"], 4)
+            
+            cost_text = self.small_font.render(str(btn["config"]["cost"]), True, WHITE)
+            cost_rect = cost_text.get_rect(center=(btn["rect"].centerx, btn["rect"].bottom - 15))
+            screen.blit(cost_text, cost_rect)
+            
+            name_text = self.small_font.render(btn["config"]["name"], True, WHITE)
+            screen.blit(name_text, (btn["rect"].x, btn["rect"].y - 20))
+    
+    def draw_wave_button(self, screen):
+        if self.game.wave_in_progress:
+            pygame.draw.rect(screen, GRAY, self.wave_button)
+            wave_text = self.font.render("进行中...", True, WHITE)
+        else:
+            pygame.draw.rect(screen, GREEN, self.wave_button)
+            wave_text = self.font.render("开始波次", True, WHITE)
+        
+        pygame.draw.rect(screen, WHITE, self.wave_button, 2)
+        text_rect = wave_text.get_rect(center=self.wave_button.center)
+        screen.blit(wave_text, text_rect)
+        
+        pygame.draw.rect(screen, BLUE, self.pause_button)
+        pygame.draw.rect(screen, WHITE, self.pause_button, 2)
+        pause_text = self.font.render("暂停", True, WHITE)
+        pause_rect = pause_text.get_rect(center=self.pause_button.center)
+        screen.blit(pause_text, pause_rect)
+    
+    def draw_tower_info(self, screen, tower):
+        info_width = 250
+        info_height = 200
+        info_x = SCREEN_WIDTH - info_width - 10
+        info_y = 100
+        
+        pygame.draw.rect(screen, DARK_GRAY, (info_x, info_y, info_width, info_height))
+        pygame.draw.rect(screen, WHITE, (info_x, info_y, info_width, info_height), 2)
+        
+        name_text = self.font.render(f"{tower.name} Lv.{tower.level}", True, WHITE)
+        screen.blit(name_text, (info_x + 10, info_y + 10))
+        
+        damage_text = self.small_font.render(f"伤害: {tower.damage}", True, WHITE)
+        screen.blit(damage_text, (info_x + 10, info_y + 50))
+        
+        range_text = self.small_font.render(f"范围: {tower.range}", True, WHITE)
+        screen.blit(range_text, (info_x + 10, info_y + 75))
+        
+        if tower.element:
+            element_text = self.small_font.render(f"元素: {tower.element}", True, ELEMENT_COLORS[tower.element])
+            screen.blit(element_text, (info_x + 10, info_y + 100))
+        
+        if tower.can_upgrade():
+            upgrade_btn = pygame.Rect(info_x + 10, info_y + 120, 100, 30)
+            pygame.draw.rect(screen, GREEN, upgrade_btn)
+            upgrade_text = self.small_font.render(f"升级 ({tower.get_upgrade_cost()}金)", True, WHITE)
+            screen.blit(upgrade_text, (info_x + 15, info_y + 125))
+            self.upgrade_button = upgrade_btn
+        else:
+            max_text = self.small_font.render("已满级", True, YELLOW)
+            screen.blit(max_text, (info_x + 10, info_y + 125))
+            self.upgrade_button = None
+        
+        sell_btn = pygame.Rect(info_x + 120, info_y + 120, 100, 30)
+        pygame.draw.rect(screen, RED, sell_btn)
+        sell_value = int(TOWER_TYPES[tower.tower_type]["cost"] * 0.5)
+        sell_text = self.small_font.render(f"出售 (+{sell_value}金)", True, WHITE)
+        screen.blit(sell_text, (info_x + 125, info_y + 125))
+        self.sell_button = sell_btn
+    
+    def handle_click(self, pos):
+        for btn in self.tower_buttons:
+            if btn["rect"].collidepoint(pos):
+                if self.game.gold >= btn["config"]["cost"]:
+                    self.game.selected_tower_type = btn["type"]
+                    self.game.selected_tower = None
+                    self.game.selected_trap_type = None
+                return
+        
+        current_time = pygame.time.get_ticks()
+        for btn in self.skill_buttons:
+            if btn["rect"].collidepoint(pos):
+                self.game.skill_manager.use_skill(btn["type"], current_time, self.game.gold, self.game)
+                return
+        
+        for btn in self.trap_buttons:
+            if btn["rect"].collidepoint(pos):
+                if self.game.gold >= btn["config"]["cost"]:
+                    self.game.selected_trap_type = btn["type"]
+                    self.game.selected_tower = None
+                    self.game.selected_tower_type = None
+                return
+        
+        if self.wave_button.collidepoint(pos):
+            self.game.start_wave()
+            return
+        
+        if self.pause_button.collidepoint(pos):
+            self.game.paused = not self.game.paused
+            return
+        
+        if self.game.selected_tower:
+            if self.upgrade_button and self.upgrade_button.collidepoint(pos):
+                if self.game.gold >= self.game.selected_tower.get_upgrade_cost():
+                    if self.game.tower_manager.upgrade_tower(self.game.selected_tower):
+                        self.game.gold -= self.game.selected_tower.get_upgrade_cost() - self.game.selected_tower.upgrade_cost // 3
+                return
+            
+            if hasattr(self, 'sell_button') and self.sell_button.collidepoint(pos):
+                self.game.gold += self.game.tower_manager.sell_tower(self.game.selected_tower)
+                self.game.selected_tower = None
+                return
