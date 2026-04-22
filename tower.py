@@ -1,0 +1,177 @@
+import pygame
+import math
+from config import *
+
+
+class Tower:
+    def __init__(self, grid_x, grid_y, tower_type):
+        self.grid_x = grid_x
+        self.grid_y = grid_y
+        self.x = grid_x * GRID_SIZE + GRID_SIZE // 2
+        self.y = grid_y * GRID_SIZE + GRID_SIZE // 2
+        self.tower_type = tower_type
+        
+        config = TOWER_TYPES[tower_type]
+        self.name = config["name"]
+        self.damage = config["damage"]
+        self.range = config["range"]
+        self.fire_rate = config["fire_rate"]
+        self.element = config["element"]
+        self.color = config["color"]
+        self.upgrade_cost = config["upgrade_cost"]
+        self.damage_upgrade = config["damage_upgrade"]
+        self.range_upgrade = config["range_upgrade"]
+        
+        self.level = 1
+        self.last_fire_time = 0
+        self.target = None
+        
+        self.slow_effect = config.get("slow_effect", None)
+        self.slow_duration = config.get("slow_duration", None)
+        self.chain_count = config.get("chain_count", 0)
+    
+    def upgrade(self):
+        self.level += 1
+        self.damage += self.damage_upgrade
+        self.range += self.range_upgrade
+        self.upgrade_cost = int(self.upgrade_cost * 1.5)
+    
+    def get_upgrade_cost(self):
+        return self.upgrade_cost
+    
+    def can_upgrade(self):
+        return self.level < 5
+    
+    def find_target(self, enemies):
+        best_target = None
+        max_progress = -1
+        
+        for enemy in enemies:
+            distance = math.sqrt((enemy.x - self.x) ** 2 + (enemy.y - self.y) ** 2)
+            if distance <= self.range:
+                progress = enemy.current_path_index
+                if progress > max_progress:
+                    max_progress = progress
+                    best_target = enemy
+        
+        self.target = best_target
+        return best_target
+    
+    def fire(self, enemies, current_time):
+        if current_time - self.last_fire_time < self.fire_rate:
+            return []
+        
+        if not self.target or self.target.health <= 0:
+            self.find_target(enemies)
+        
+        if not self.target:
+            return []
+        
+        self.last_fire_time = current_time
+        affected_enemies = [self.target]
+        
+        self.target.take_damage(self.damage, self.element)
+        
+        if self.slow_effect and self.slow_duration:
+            self.target.apply_slow(self.slow_effect, self.slow_duration, current_time)
+        
+        if self.chain_count > 0:
+            remaining_chains = self.chain_count
+            last_target = self.target
+            
+            for _ in range(remaining_chains):
+                nearest_enemy = None
+                min_distance = 100
+                
+                for enemy in enemies:
+                    if enemy != last_target and enemy not in affected_enemies and enemy.health > 0:
+                        distance = math.sqrt((enemy.x - last_target.x) ** 2 + (enemy.y - last_target.y) ** 2)
+                        if distance < min_distance:
+                            min_distance = distance
+                            nearest_enemy = enemy
+                
+                if nearest_enemy:
+                    nearest_enemy.take_damage(self.damage * 0.5, self.element)
+                    affected_enemies.append(nearest_enemy)
+                    last_target = nearest_enemy
+        
+        return affected_enemies
+    
+    def update(self, enemies, current_time):
+        self.find_target(enemies)
+        return self.fire(enemies, current_time)
+    
+    def draw(self, screen, is_selected=False):
+        pygame.draw.rect(screen, self.color, 
+                        (self.grid_x * GRID_SIZE + 4, self.grid_y * GRID_SIZE + 4, 
+                         GRID_SIZE - 8, GRID_SIZE - 8))
+        
+        if self.element:
+            element_color = ELEMENT_COLORS.get(self.element, WHITE)
+            pygame.draw.rect(screen, element_color,
+                            (self.grid_x * GRID_SIZE + 2, self.grid_y * GRID_SIZE + 2,
+                             GRID_SIZE - 4, GRID_SIZE - 4), 2)
+        
+        if self.level > 1:
+            font = pygame.font.Font(None, 20)
+            level_text = font.render(str(self.level), True, WHITE)
+            screen.blit(level_text, (self.grid_x * GRID_SIZE + 2, self.grid_y * GRID_SIZE + 2))
+        
+        if is_selected:
+            pygame.draw.rect(screen, YELLOW,
+                            (self.grid_x * GRID_SIZE, self.grid_y * GRID_SIZE,
+                             GRID_SIZE, GRID_SIZE), 3)
+            
+            pygame.draw.circle(screen, YELLOW, (self.x, self.y), self.range, 2)
+        
+        if self.target and self.target.health > 0:
+            pygame.draw.line(screen, self.color, (self.x, self.y),
+                           (int(self.target.x), int(self.target.y)), 3)
+
+
+class TowerManager:
+    def __init__(self, game_map):
+        self.game_map = game_map
+        self.towers = []
+        self.tower_grid = {}
+    
+    def place_tower(self, grid_x, grid_y, tower_type, gold):
+        if not self.game_map.can_place_tower(grid_x, grid_y):
+            return False
+        
+        config = TOWER_TYPES[tower_type]
+        if gold < config["cost"]:
+            return False
+        
+        if (grid_x, grid_y) in self.tower_grid:
+            return False
+        
+        tower = Tower(grid_x, grid_y, tower_type)
+        self.towers.append(tower)
+        self.tower_grid[(grid_x, grid_y)] = tower
+        
+        return True
+    
+    def get_tower_at(self, grid_x, grid_y):
+        return self.tower_grid.get((grid_x, grid_y))
+    
+    def sell_tower(self, tower):
+        if tower in self.towers:
+            self.towers.remove(tower)
+            del self.tower_grid[(tower.grid_x, tower.grid_y)]
+            return int(TOWER_TYPES[tower.tower_type]["cost"] * 0.5)
+        return 0
+    
+    def upgrade_tower(self, tower):
+        if tower.can_upgrade():
+            tower.upgrade()
+            return True
+        return False
+    
+    def update(self, enemies, current_time):
+        for tower in self.towers:
+            tower.update(enemies, current_time)
+    
+    def draw(self, screen):
+        for tower in self.towers:
+            tower.draw(screen)
