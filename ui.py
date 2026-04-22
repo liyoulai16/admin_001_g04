@@ -121,21 +121,96 @@ class UI:
             pause_text = self.font.render("已暂停 - 按空格键继续", True, YELLOW)
             screen.blit(pause_text, (SCREEN_WIDTH // 2 - 150, 50))
     
+    def draw_tower_icon(self, screen, tower_type, rect, config):
+        center_x = rect.centerx
+        center_y = rect.centery
+        size = min(rect.width, rect.height) - 12
+        
+        color = config["color"]
+        
+        if tower_type == "arrow":
+            pygame.draw.rect(screen, color,
+                           (center_x - size//2 + 4, center_y - size//4,
+                            size - 8, size//2))
+            pygame.draw.polygon(screen, color,
+                              [(center_x + size//2 - 4, center_y - size//3),
+                               (center_x + size//2 + 6, center_y),
+                               (center_x + size//2 - 4, center_y + size//3)])
+            pygame.draw.polygon(screen, WHITE,
+                              [(center_x - size//2 + 4, center_y - size//6),
+                               (center_x - size//2 + 4, center_y + size//6),
+                               (center_x - size//2 - 2, center_y)])
+        
+        elif tower_type == "fire":
+            pygame.draw.polygon(screen, color,
+                              [(center_x, center_y - size//2 + 2),
+                               (center_x - size//4, center_y + size//4),
+                               (center_x + size//4, center_y + size//4)])
+            pygame.draw.polygon(screen, ORANGE,
+                              [(center_x, center_y - size//3),
+                               (center_x - size//6, center_y + size//6),
+                               (center_x + size//6, center_y + size//6)])
+            pygame.draw.polygon(screen, YELLOW,
+                              [(center_x, center_y - size//6),
+                               (center_x - size//10, center_y + size//10),
+                               (center_x + size//10, center_y + size//10)])
+        
+        elif tower_type == "water":
+            pygame.draw.polygon(screen, color,
+                              [(center_x, center_y - size//2 + 2),
+                               (center_x - size//2 + 4, center_y + size//4),
+                               (center_x, center_y + size//2 - 2),
+                               (center_x + size//2 - 4, center_y + size//4)])
+            pygame.draw.circle(screen, (100, 200, 255),
+                             (center_x - 4, center_y), 4)
+            pygame.draw.circle(screen, (150, 220, 255),
+                             (center_x + 4, center_y + 4), 3)
+        
+        elif tower_type == "earth":
+            pygame.draw.rect(screen, (101, 67, 33),
+                           (center_x - size//2 + 2, center_y + size//6,
+                            size - 4, size//3))
+            pygame.draw.polygon(screen, color,
+                              [(center_x - size//2 + 2, center_y + size//6),
+                               (center_x, center_y - size//2 + 2),
+                               (center_x + size//2 - 2, center_y + size//6)])
+            pygame.draw.rect(screen, (80, 50, 20),
+                           (center_x - size//6, center_y - size//6,
+                            size//3, size//4))
+        
+        elif tower_type == "air":
+            pygame.draw.line(screen, color,
+                           (center_x - size//4, center_y - size//3),
+                           (center_x + size//6, center_y - size//6), 6)
+            pygame.draw.line(screen, color,
+                           (center_x + size//6, center_y - size//6),
+                           (center_x - size//6, center_y + size//6), 6)
+            pygame.draw.line(screen, color,
+                           (center_x - size//6, center_y + size//6),
+                           (center_x + size//4, center_y + size//3), 6)
+            pygame.draw.line(screen, YELLOW,
+                           (center_x - size//6, center_y - size//6),
+                           (center_x + size//10, center_y), 3)
+            pygame.draw.line(screen, YELLOW,
+                           (center_x - size//10, center_y + size//10),
+                           (center_x + size//6, center_y + size//4), 3)
+    
     def draw_tower_buttons(self, screen):
         for btn in self.tower_buttons:
-            color = btn["config"]["color"]
-            pygame.draw.rect(screen, color, btn["rect"])
+            pygame.draw.rect(screen, (50, 50, 50), btn["rect"])
             pygame.draw.rect(screen, WHITE, btn["rect"], 2)
+            
+            self.draw_tower_icon(screen, btn["type"], btn["rect"], btn["config"])
             
             if self.game.selected_tower_type == btn["type"]:
                 pygame.draw.rect(screen, YELLOW, btn["rect"], 4)
             
             cost_text = self.tiny_font.render(str(btn["config"]["cost"]) + "金", True, WHITE)
-            cost_rect = cost_text.get_rect(center=(btn["rect"].centerx, btn["rect"].bottom - 12))
+            cost_rect = cost_text.get_rect(center=(btn["rect"].centerx, btn["rect"].bottom - 8))
             screen.blit(cost_text, cost_rect)
             
             name_text = self.tiny_font.render(btn["config"]["name"], True, WHITE)
-            name_rect = name_text.get_rect(center=(btn["rect"].centerx, btn["rect"].y + 12))
+            name_rect = name_text.get_rect(center=(btn["rect"].centerx, btn["rect"].y + 8))
             screen.blit(name_text, name_rect)
     
     def draw_skill_buttons(self, screen):
