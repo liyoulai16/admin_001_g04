@@ -2,11 +2,39 @@ import pygame
 from config import *
 
 
+def get_chinese_font(size):
+    font_paths = [
+        "C:/Windows/Fonts/simhei.ttf",
+        "C:/Windows/Fonts/msyh.ttc",
+        "C:/Windows/Fonts/simsun.ttc",
+        "C:/Windows/Fonts/simkai.ttf",
+    ]
+    
+    for path in font_paths:
+        try:
+            return pygame.font.Font(path, size)
+        except:
+            continue
+    
+    try:
+        return pygame.font.SysFont("simhei", size)
+    except:
+        pass
+    
+    try:
+        return pygame.font.SysFont("microsoftyahei", size)
+    except:
+        pass
+    
+    return pygame.font.Font(None, size)
+
+
 class UI:
     def __init__(self, game):
         self.game = game
-        self.font = pygame.font.Font(None, 32)
-        self.small_font = pygame.font.Font(None, 24)
+        self.font = get_chinese_font(32)
+        self.small_font = get_chinese_font(24)
+        self.tiny_font = get_chinese_font(18)
         
         self.tower_buttons = []
         self.skill_buttons = []
@@ -18,7 +46,7 @@ class UI:
         btn_height = 60
         btn_spacing = 10
         start_x = 10
-        start_y = SCREEN_HEIGHT - 90
+        start_y = SCREEN_HEIGHT - UI_HEIGHT + 30
         
         for i, (tower_type, config) in enumerate(TOWER_TYPES.items()):
             btn_rect = pygame.Rect(start_x + i * (btn_width + btn_spacing), start_y, btn_width, btn_height)
@@ -52,7 +80,8 @@ class UI:
         self.pause_button = pygame.Rect(wave_btn_x - 70, start_y, 60, btn_height)
     
     def draw(self, screen):
-        pygame.draw.rect(screen, DARK_GRAY, (0, SCREEN_HEIGHT - 100, SCREEN_WIDTH, 100))
+        pygame.draw.rect(screen, DARK_GRAY, (0, SCREEN_HEIGHT - UI_HEIGHT, SCREEN_WIDTH, UI_HEIGHT))
+        pygame.draw.rect(screen, WHITE, (0, SCREEN_HEIGHT - UI_HEIGHT, SCREEN_WIDTH, 2))
         
         self.draw_hud(screen)
         self.draw_tower_buttons(screen)
@@ -89,12 +118,13 @@ class UI:
             if self.game.selected_tower_type == btn["type"]:
                 pygame.draw.rect(screen, YELLOW, btn["rect"], 4)
             
-            cost_text = self.small_font.render(str(btn["config"]["cost"]), True, WHITE)
-            cost_rect = cost_text.get_rect(center=(btn["rect"].centerx, btn["rect"].bottom - 15))
+            cost_text = self.tiny_font.render(str(btn["config"]["cost"]) + "金", True, WHITE)
+            cost_rect = cost_text.get_rect(center=(btn["rect"].centerx, btn["rect"].bottom - 12))
             screen.blit(cost_text, cost_rect)
             
-            name_text = self.small_font.render(btn["config"]["name"], True, WHITE)
-            screen.blit(name_text, (btn["rect"].x, btn["rect"].y - 20))
+            name_text = self.tiny_font.render(btn["config"]["name"], True, WHITE)
+            name_rect = name_text.get_rect(center=(btn["rect"].centerx, btn["rect"].y + 12))
+            screen.blit(name_text, name_rect)
     
     def draw_skill_buttons(self, screen):
         current_time = pygame.time.get_ticks()
@@ -106,18 +136,21 @@ class UI:
             
             if cooldown_remaining > 0:
                 pygame.draw.rect(screen, GRAY, btn["rect"])
-                cooldown_text = self.small_font.render(f"{cooldown_remaining // 1000}s", True, WHITE)
+                cooldown_text = self.font.render(f"{cooldown_remaining // 1000}s", True, WHITE)
                 cooldown_rect = cooldown_text.get_rect(center=btn["rect"].center)
                 screen.blit(cooldown_text, cooldown_rect)
             else:
                 pygame.draw.rect(screen, config["color"], btn["rect"])
-                cost_text = self.small_font.render(str(config["cost"]), True, WHITE)
-                cost_rect = cost_text.get_rect(center=(btn["rect"].centerx, btn["rect"].bottom - 15))
+                cost_text = self.tiny_font.render(str(config["cost"]) + "金", True, WHITE)
+                cost_rect = cost_text.get_rect(center=(btn["rect"].centerx, btn["rect"].bottom - 12))
                 screen.blit(cost_text, cost_rect)
             
             pygame.draw.rect(screen, WHITE, btn["rect"], 2)
-            name_text = self.small_font.render(config["name"], True, WHITE)
-            screen.blit(name_text, (btn["rect"].x, btn["rect"].y - 20))
+            
+            if cooldown_remaining <= 0:
+                name_text = self.tiny_font.render(config["name"], True, WHITE)
+                name_rect = name_text.get_rect(center=(btn["rect"].centerx, btn["rect"].y + 12))
+                screen.blit(name_text, name_rect)
     
     def draw_trap_buttons(self, screen):
         for btn in self.trap_buttons:
@@ -128,12 +161,13 @@ class UI:
             if self.game.selected_trap_type == btn["type"]:
                 pygame.draw.rect(screen, PURPLE, btn["rect"], 4)
             
-            cost_text = self.small_font.render(str(btn["config"]["cost"]), True, WHITE)
-            cost_rect = cost_text.get_rect(center=(btn["rect"].centerx, btn["rect"].bottom - 15))
+            cost_text = self.tiny_font.render(str(btn["config"]["cost"]) + "金", True, WHITE)
+            cost_rect = cost_text.get_rect(center=(btn["rect"].centerx, btn["rect"].bottom - 12))
             screen.blit(cost_text, cost_rect)
             
-            name_text = self.small_font.render(btn["config"]["name"], True, WHITE)
-            screen.blit(name_text, (btn["rect"].x, btn["rect"].y - 20))
+            name_text = self.tiny_font.render(btn["config"]["name"], True, WHITE)
+            name_rect = name_text.get_rect(center=(btn["rect"].centerx, btn["rect"].y + 12))
+            screen.blit(name_text, name_rect)
     
     def draw_wave_button(self, screen):
         if self.game.wave_in_progress:
