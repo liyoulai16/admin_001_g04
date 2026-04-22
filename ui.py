@@ -78,6 +78,10 @@ class UI:
         self.wave_button = pygame.Rect(wave_btn_x, start_y, 140, btn_height)
         
         self.pause_button = pygame.Rect(wave_btn_x - 70, start_y, 60, btn_height)
+        
+        self.speed_button = pygame.Rect(wave_btn_x - 140, start_y, 60, btn_height)
+        
+        self.menu_button = pygame.Rect(wave_btn_x - 210, start_y, 60, btn_height)
     
     def draw(self, screen):
         pygame.draw.rect(screen, DARK_GRAY, (0, SCREEN_HEIGHT - UI_HEIGHT, SCREEN_WIDTH, UI_HEIGHT))
@@ -99,11 +103,19 @@ class UI:
         lives_text = self.font.render(f"生命: {self.game.lives}", True, RED)
         screen.blit(lives_text, (180, 10))
         
-        wave_text = self.font.render(f"波次: {self.game.wave}/{MAX_WAVES}", True, WHITE)
+        max_waves = self.game.get_max_waves_for_level()
+        wave_text = self.font.render(f"波次: {self.game.wave}/{max_waves}", True, WHITE)
         screen.blit(wave_text, (350, 10))
         
+        level_text = self.font.render(f"关卡: {self.game.current_level}/{MAX_LEVELS}", True, CYAN)
+        screen.blit(level_text, (520, 10))
+        
         score_text = self.font.render(f"得分: {self.game.score}", True, GREEN)
-        screen.blit(score_text, (550, 10))
+        screen.blit(score_text, (690, 10))
+        
+        if self.game.game_speed == GAME_SPEEDS["double"]:
+            speed_text = self.small_font.render("2x", True, YELLOW)
+            screen.blit(speed_text, (SCREEN_WIDTH - 230, 15))
         
         if self.game.paused:
             pause_text = self.font.render("已暂停 - 按空格键继续", True, YELLOW)
@@ -186,6 +198,23 @@ class UI:
         pause_text = self.font.render("暂停", True, WHITE)
         pause_rect = pause_text.get_rect(center=self.pause_button.center)
         screen.blit(pause_text, pause_rect)
+        
+        if self.game.game_speed == GAME_SPEEDS["double"]:
+            pygame.draw.rect(screen, YELLOW, self.speed_button)
+            speed_text = self.font.render("2x", True, BLACK)
+        else:
+            pygame.draw.rect(screen, PURPLE, self.speed_button)
+            speed_text = self.font.render("1x", True, WHITE)
+        
+        pygame.draw.rect(screen, WHITE, self.speed_button, 2)
+        speed_rect = speed_text.get_rect(center=self.speed_button.center)
+        screen.blit(speed_text, speed_rect)
+        
+        pygame.draw.rect(screen, GRAY, self.menu_button)
+        pygame.draw.rect(screen, WHITE, self.menu_button, 2)
+        menu_text = self.tiny_font.render("菜单", True, WHITE)
+        menu_rect = menu_text.get_rect(center=self.menu_button.center)
+        screen.blit(menu_text, menu_rect)
     
     def draw_tower_info(self, screen, tower):
         info_width = 250
@@ -256,6 +285,14 @@ class UI:
         
         if self.pause_button.collidepoint(pos):
             self.game.paused = not self.game.paused
+            return
+        
+        if self.speed_button.collidepoint(pos):
+            self.game.toggle_game_speed()
+            return
+        
+        if self.menu_button.collidepoint(pos):
+            self.game.return_to_menu()
             return
         
         if self.game.selected_tower:

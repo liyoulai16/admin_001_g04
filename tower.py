@@ -101,10 +101,90 @@ class Tower:
         self.find_target(enemies)
         return self.fire(enemies, current_time)
     
+    def draw_icon(self, screen):
+        center_x = self.grid_x * GRID_SIZE + GRID_SIZE // 2
+        center_y = self.grid_y * GRID_SIZE + GRID_SIZE // 2
+        size = GRID_SIZE - 8
+        
+        if self.tower_type == "arrow":
+            pygame.draw.rect(screen, self.color, 
+                           (center_x - size//2 + 4, center_y - size//4, 
+                            size - 8, size//2))
+            pygame.draw.polygon(screen, self.color,
+                              [(center_x + size//2 - 4, center_y - size//3),
+                               (center_x + size//2 + 6, center_y),
+                               (center_x + size//2 - 4, center_y + size//3)])
+            pygame.draw.polygon(screen, WHITE,
+                              [(center_x - size//2 + 4, center_y - size//6),
+                               (center_x - size//2 + 4, center_y + size//6),
+                               (center_x - size//2 - 2, center_y)])
+        
+        elif self.tower_type == "fire":
+            pygame.draw.polygon(screen, self.color,
+                              [(center_x, center_y - size//2 + 2),
+                               (center_x - size//4, center_y + size//4),
+                               (center_x + size//4, center_y + size//4)])
+            pygame.draw.polygon(screen, ORANGE,
+                              [(center_x, center_y - size//3),
+                               (center_x - size//6, center_y + size//6),
+                               (center_x + size//6, center_y + size//6)])
+            pygame.draw.polygon(screen, YELLOW,
+                              [(center_x, center_y - size//6),
+                               (center_x - size//10, center_y + size//10),
+                               (center_x + size//10, center_y + size//10)])
+        
+        elif self.tower_type == "water":
+            pygame.draw.polygon(screen, self.color,
+                              [(center_x, center_y - size//2 + 2),
+                               (center_x - size//2 + 4, center_y + size//4),
+                               (center_x, center_y + size//2 - 2),
+                               (center_x + size//2 - 4, center_y + size//4)])
+            pygame.draw.circle(screen, (100, 200, 255),
+                             (center_x - 4, center_y), 4)
+            pygame.draw.circle(screen, (150, 220, 255),
+                             (center_x + 4, center_y + 4), 3)
+        
+        elif self.tower_type == "earth":
+            pygame.draw.rect(screen, (101, 67, 33),
+                           (center_x - size//2 + 2, center_y + size//6,
+                            size - 4, size//3))
+            pygame.draw.polygon(screen, self.color,
+                              [(center_x - size//2 + 2, center_y + size//6),
+                               (center_x, center_y - size//2 + 2),
+                               (center_x + size//2 - 2, center_y + size//6)])
+            pygame.draw.rect(screen, (80, 50, 20),
+                           (center_x - size//6, center_y - size//6,
+                            size//3, size//4))
+        
+        elif self.tower_type == "air":
+            pygame.draw.line(screen, self.color,
+                           (center_x - size//4, center_y - size//3),
+                           (center_x + size//6, center_y - size//6), 6)
+            pygame.draw.line(screen, self.color,
+                           (center_x + size//6, center_y - size//6),
+                           (center_x - size//6, center_y + size//6), 6)
+            pygame.draw.line(screen, self.color,
+                           (center_x - size//6, center_y + size//6),
+                           (center_x + size//4, center_y + size//3), 6)
+            pygame.draw.line(screen, YELLOW,
+                           (center_x - size//6, center_y - size//6),
+                           (center_x + size//10, center_y), 3)
+            pygame.draw.line(screen, YELLOW,
+                           (center_x - size//10, center_y + size//10),
+                           (center_x + size//6, center_y + size//4), 3)
+        
+        base_rect = pygame.Rect(self.grid_x * GRID_SIZE + 2, 
+                                self.grid_y * GRID_SIZE + 2,
+                                GRID_SIZE - 4, GRID_SIZE - 4)
+        pygame.draw.rect(screen, DARK_GRAY, base_rect, 2)
+    
     def draw(self, screen, is_selected=False):
-        pygame.draw.rect(screen, self.color, 
-                        (self.grid_x * GRID_SIZE + 4, self.grid_y * GRID_SIZE + 4, 
-                         GRID_SIZE - 8, GRID_SIZE - 8))
+        base_rect = pygame.Rect(self.grid_x * GRID_SIZE + 4, 
+                                self.grid_y * GRID_SIZE + 4,
+                                GRID_SIZE - 8, GRID_SIZE - 8)
+        pygame.draw.rect(screen, (50, 50, 50), base_rect)
+        
+        self.draw_icon(screen)
         
         if self.element:
             element_color = ELEMENT_COLORS.get(self.element, WHITE)

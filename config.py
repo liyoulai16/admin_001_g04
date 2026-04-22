@@ -73,6 +73,28 @@ MAX_WAVES = 20
 WAVE_INTERVAL = 5000
 ENEMY_SPAWN_INTERVAL = 1000
 
+# 关卡配置
+LEVELS = {
+    1: {
+        "name": "第一关",
+        "waves": 5,
+        "gold_bonus": 100
+    },
+    2: {
+        "name": "第二关",
+        "waves": 10,
+        "gold_bonus": 200
+    }
+}
+MAX_LEVELS = 2
+
+# 游戏速度配置
+GAME_SPEEDS = {
+    "normal": 1.0,
+    "double": 2.0
+}
+DEFAULT_SPEED = 1.0
+
 # 塔类型配置
 TOWER_TYPES = {
     "arrow": {
@@ -83,6 +105,7 @@ TOWER_TYPES = {
         "fire_rate": 1000,
         "element": None,
         "color": BROWN,
+        "icon_shape": "arrow",
         "upgrade_cost": 30,
         "damage_upgrade": 5,
         "range_upgrade": 10
@@ -95,6 +118,7 @@ TOWER_TYPES = {
         "fire_rate": 1500,
         "element": ELEMENT_FIRE,
         "color": RED,
+        "icon_shape": "fire",
         "upgrade_cost": 50,
         "damage_upgrade": 8,
         "range_upgrade": 8
@@ -107,6 +131,7 @@ TOWER_TYPES = {
         "fire_rate": 1200,
         "element": ELEMENT_WATER,
         "color": BLUE,
+        "icon_shape": "water",
         "upgrade_cost": 50,
         "damage_upgrade": 6,
         "range_upgrade": 10,
@@ -121,6 +146,7 @@ TOWER_TYPES = {
         "fire_rate": 2000,
         "element": ELEMENT_EARTH,
         "color": BROWN,
+        "icon_shape": "earth",
         "upgrade_cost": 60,
         "damage_upgrade": 10,
         "range_upgrade": 5
@@ -133,6 +159,7 @@ TOWER_TYPES = {
         "fire_rate": 2500,
         "element": ELEMENT_AIR,
         "color": CYAN,
+        "icon_shape": "lightning",
         "upgrade_cost": 75,
         "damage_upgrade": 12,
         "range_upgrade": 15,
