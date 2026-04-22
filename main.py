@@ -26,6 +26,13 @@ class TowerDefenseGame:
         self.wave = STARTING_WAVE
         self.score = 0
         
+        # 关卡系统
+        self.current_level = 1
+        self.level_completed = False
+        
+        # 游戏速度
+        self.game_speed = DEFAULT_SPEED
+        
         # 游戏对象
         self.game_map = GameMap()
         self.enemy_spawner = EnemySpawner(self.game_map)
@@ -53,6 +60,9 @@ class TowerDefenseGame:
         self.lives = STARTING_LIVES
         self.wave = STARTING_WAVE
         self.score = 0
+        self.current_level = 1
+        self.level_completed = False
+        self.game_speed = DEFAULT_SPEED
         self.game_map.load_map(self.current_map_index)
         self.enemy_spawner = EnemySpawner(self.game_map)
         self.tower_manager = TowerManager(self.game_map)
@@ -64,6 +74,32 @@ class TowerDefenseGame:
         self.wave_in_progress = False
         self.enemies_to_spawn = []
         self.paused = False
+    
+    def get_max_waves_for_level(self):
+        return LEVELS[self.current_level]["waves"]
+    
+    def start_next_level(self):
+        self.current_level += 1
+        if self.current_level > MAX_LEVELS:
+            return False
+        
+        self.wave = STARTING_WAVE
+        self.level_completed = False
+        self.gold += LEVELS[self.current_level - 1]["gold_bonus"]
+        self.enemy_spawner = EnemySpawner(self.game_map)
+        self.wave_in_progress = False
+        self.enemies_to_spawn = []
+        return True
+    
+    def toggle_game_speed(self):
+        if self.game_speed == GAME_SPEEDS["normal"]:
+            self.game_speed = GAME_SPEEDS["double"]
+        else:
+            self.game_speed = GAME_SPEEDS["normal"]
+    
+    def return_to_menu(self):
+        self.game_state = MENU
+        self.reset_game()
     
     def start_wave(self):
         if self.wave_in_progress:
@@ -105,7 +141,8 @@ class TowerDefenseGame:
     def spawn_enemy(self):
         if self.enemies_to_spawn:
             current_time = pygame.time.get_ticks()
-            if current_time - self.last_enemy_spawn >= ENEMY_SPAWN_INTERVAL:
+            adjusted_interval = ENEMY_SPAWN_INTERVAL / self.game_speed
+            if current_time - self.last_enemy_spawn >= adjusted_interval:
                 enemy_type = self.enemies_to_spawn.pop(0)
                 self.enemy_spawner.spawn_enemy(enemy_type)
                 self.last_enemy_spawn = current_time
@@ -124,12 +161,24 @@ class TowerDefenseGame:
             if not self.enemies_to_spawn and len(self.enemy_spawner.enemies) == 0:
                 self.wave_in_progress = False
                 self.wave += 1
-                if self.wave > MAX_WAVES:
-                    self.game_state = VICTORY
+                
+                # 检查是否完成当前关卡
+                max_waves = self.get_max_waves_for_level()
+                if self.wave > max_waves:
+                    # 尝试进入下一关
+                    if self.start_next_level():
+                        self.level_completed = True
+                    else:
+                        # 所有关卡完成，游戏胜利
+                        self.game_state = VICTORY
         
-        # 更新敌人
+        # 更新敌人（应用游戏速度）
         for enemy in self.enemy_spawner.enemies[:]:
-            enemy.update()
+            # 多次更新以模拟加速效果
+            update_count = int(self.game_speed)
+            for _ in range(update_count):
+                enemy.update()
+            
             if enemy.reached_end:
                 self.lives -= 1
                 self.enemy_spawner.enemies.remove(enemy)
@@ -140,8 +189,9 @@ class TowerDefenseGame:
                 self.score += enemy.gold
                 self.enemy_spawner.enemies.remove(enemy)
         
-        # 更新塔
-        self.tower_manager.update(self.enemy_spawner.enemies, current_time)
+        # 更新塔（应用游戏速度）
+        for _ in range(int(self.game_speed)):
+            self.tower_manager.update(self.enemy_spawner.enemies, current_time)
         
         # 更新技能
         self.skill_manager.update(current_time, self.enemy_spawner.enemies)
@@ -191,7 +241,37 @@ class TowerDefenseGame:
                 else:
                     pygame.draw.rect(self.screen, RED, rect, 2)
         
+        # 绘制关卡完成提示
+        if self.level_completed:
+            self.draw_level_complete()
+        
         pygame.display.flip()
+    
+    def draw_level_complete(self):
+        overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 180))
+        self.screen.blit(overlay, (0, 0))
+        
+        title_text = self.font.render(f"第 {self.current_level - 1} 关完成！", True, GREEN)
+        title_rect = title_text.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 - 80))
+        self.screen.blit(title_text, title_rect)
+        
+        bonus_text = self.small_font.render(f"获得奖励金币: +{LEVELS[self.current_level - 1]['gold_bonus']}", True, YELLOW)
+        bonus_rect = bonus_text.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 - 20))
+        self.screen.blit(bonus_text, bonus_rect)
+        
+        next_text = self.small_font.render(f"准备进入第 {self.current_level} 关", True, WHITE)
+        next_rect = next_text.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 + 20))
+        self.screen.blit(next_text, next_rect)
+        
+        continue_rect = pygame.Rect(SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT // 2 + 80, 200, 60)
+        pygame.draw.rect(self.screen, GREEN, continue_rect)
+        pygame.draw.rect(self.screen, WHITE, continue_rect, 2)
+        continue_text = self.font.render("继续", True, WHITE)
+        continue_text_rect = continue_text.get_rect(center=continue_rect.center)
+        self.screen.blit(continue_text, continue_text_rect)
+        
+        self.continue_button = continue_rect
     
     def draw_menu(self):
         self.screen.fill(LIGHT_GRAY)
@@ -306,6 +386,12 @@ class TowerDefenseGame:
             self.game_state = MENU
     
     def handle_playing_click(self, pos):
+        # 检查关卡完成界面的继续按钮
+        if self.level_completed:
+            if hasattr(self, 'continue_button') and self.continue_button.collidepoint(pos):
+                self.level_completed = False
+            return
+        
         if pos[1] >= SCREEN_HEIGHT - UI_HEIGHT:
             self.ui.handle_click(pos)
             return
@@ -363,6 +449,10 @@ class TowerDefenseGame:
                             self.selected_tower_type = None
                             self.selected_tower = None
                             self.selected_trap_type = None
+                        elif event.key == pygame.K_f:
+                            self.toggle_game_speed()
+                        elif event.key == pygame.K_m:
+                            self.return_to_menu()
             
             if self.game_state == MENU:
                 self.draw_menu()
