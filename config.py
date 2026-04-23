@@ -27,12 +27,35 @@ ORANGE = (255, 165, 0)
 BROWN = (139, 69, 19)
 CYAN = (0, 255, 255)
 
+# 地图美化颜色
+GRASS_GREEN = (76, 153, 0)
+GRASS_GREEN_DARK = (60, 120, 0)
+GRASS_GREEN_LIGHT = (102, 178, 51)
+PATH_BROWN = (153, 102, 51)
+PATH_BROWN_LIGHT = (178, 127, 76)
+PATH_BROWN_DARK = (102, 68, 34)
+START_GREEN = (0, 204, 0)
+END_RED = (204, 0, 0)
+WATER_BLUE = (51, 153, 255)
+
+# 额外颜色
+PINK = (255, 192, 203)
+DARK_PINK = (255, 105, 180)
+GOLD = (255, 215, 0)
+DARK_GOLD = (218, 165, 32)
+LIME = (0, 255, 0)
+DARK_LIME = (0, 200, 0)
+MAGENTA = (255, 0, 255)
+DARK_MAGENTA = (139, 0, 139)
+DARK_GREEN = (0, 100, 0)
+
 # 游戏状态
 MENU = 0
 PLAYING = 1
 PAUSED = 2
 GAME_OVER = 3
 VICTORY = 4
+LEVEL_SELECT = 5
 
 # 元素类型
 ELEMENT_FIRE = "fire"
@@ -76,17 +99,67 @@ ENEMY_SPAWN_INTERVAL = 1000
 # 关卡配置
 LEVELS = {
     1: {
-        "name": "第一关",
+        "name": "第一关 - 新手村",
         "waves": 5,
-        "gold_bonus": 100
+        "gold_bonus": 100,
+        "unlocked_towers": ["arrow"]
     },
     2: {
-        "name": "第二关",
+        "name": "第二关 - 森林小径",
+        "waves": 8,
+        "gold_bonus": 150,
+        "unlocked_towers": ["arrow", "fire", "water"]
+    },
+    3: {
+        "name": "第三关 - 山谷要塞",
         "waves": 10,
-        "gold_bonus": 200
+        "gold_bonus": 200,
+        "unlocked_towers": ["arrow", "fire", "water", "earth", "air"]
+    },
+    4: {
+        "name": "第四关 - 冰霜峡谷",
+        "waves": 12,
+        "gold_bonus": 250,
+        "unlocked_towers": ["arrow", "fire", "water", "earth", "air", "ice"]
+    },
+    5: {
+        "name": "第五关 - 毒沼密林",
+        "waves": 15,
+        "gold_bonus": 300,
+        "unlocked_towers": ["arrow", "fire", "water", "earth", "air", "ice", "poison"]
+    },
+    6: {
+        "name": "第六关 - 熔岩火山",
+        "waves": 18,
+        "gold_bonus": 350,
+        "unlocked_towers": ["arrow", "fire", "water", "earth", "air", "ice", "poison", "sun"]
+    },
+    7: {
+        "name": "第七关 - 机械堡垒",
+        "waves": 20,
+        "gold_bonus": 400,
+        "unlocked_towers": ["arrow", "fire", "water", "earth", "air", "ice", "poison", "sun", "cannon", "multi"]
+    },
+    8: {
+        "name": "第八关 - 水晶圣殿",
+        "waves": 22,
+        "gold_bonus": 450,
+        "unlocked_towers": ["arrow", "fire", "water", "earth", "air", "ice", "poison", "sun", "cannon", "multi", "crystal"]
+    },
+    9: {
+        "name": "第九关 - 能量核心",
+        "waves": 25,
+        "gold_bonus": 500,
+        "unlocked_towers": ["arrow", "fire", "water", "earth", "air", "ice", "poison", "sun", "cannon", "multi", "crystal", "laser"]
+    },
+    10: {
+        "name": "第十关 - 终极挑战",
+        "waves": 30,
+        "gold_bonus": 1000,
+        "unlocked_towers": ["arrow", "fire", "water", "earth", "air", "ice", "poison", "sun", "cannon", "multi", "crystal", "laser"]
     }
 }
-MAX_LEVELS = 2
+MAX_LEVELS = 10
 
 # 游戏速度配置
 GAME_SPEEDS = {
@@ -164,6 +237,106 @@ TOWER_TYPES = {
         "damage_upgrade": 12,
         "range_upgrade": 15,
         "chain_count": 2
+    },
+    "laser": {
+        "name": "激光塔",
+        "cost": 200,
+        "damage": 40,
+        "range": 150,
+        "fire_rate": 3000,
+        "element": None,
+        "color": RED,
+        "icon_shape": "laser",
+        "upgrade_cost": 100,
+        "damage_upgrade": 20,
+        "range_upgrade": 10,
+        "pierce": True
+    },
+    "poison": {
+        "name": "毒塔",
+        "cost": 180,
+        "damage": 8,
+        "range": 110,
+        "fire_rate": 1200,
+        "element": None,
+        "color": DARK_GREEN,
+        "icon_shape": "poison",
+        "upgrade_cost": 90,
+        "damage_upgrade": 4,
+        "range_upgrade": 8,
+        "poison_damage": 5,
+        "poison_duration": 3000
+    },
+    "multi": {
+        "name": "多重箭塔",
+        "cost": 160,
+        "damage": 8,
+        "range": 120,
+        "fire_rate": 800,
+        "element": None,
+        "color": GOLD,
+        "icon_shape": "multi",
+        "upgrade_cost": 80,
+        "damage_upgrade": 4,
+        "range_upgrade": 10,
+        "arrow_count": 3
+    },
+    "ice": {
+        "name": "冰冻塔",
+        "cost": 140,
+        "damage": 10,
+        "range": 100,
+        "fire_rate": 1000,
+        "element": ELEMENT_WATER,
+        "color": (100, 200, 255),
+        "icon_shape": "ice",
+        "upgrade_cost": 70,
+        "damage_upgrade": 5,
+        "range_upgrade": 8,
+        "slow_effect": 0.3,
+        "slow_duration": 4000
+    },
+    "sun": {
+        "name": "太阳塔",
+        "cost": 250,
+        "damage": 15,
+        "range": 80,
+        "fire_rate": 500,
+        "element": ELEMENT_FIRE,
+        "color": YELLOW,
+        "icon_shape": "sun",
+        "upgrade_cost": 125,
+        "damage_upgrade": 8,
+        "range_upgrade": 5,
+        "aoe_radius": 60
+    },
+    "crystal": {
+        "name": "水晶塔",
+        "cost": 220,
+        "damage": 30,
+        "range": 140,
+        "fire_rate": 1800,
+        "element": None,
+        "color": PURPLE,
+        "icon_shape": "crystal",
+        "upgrade_cost": 110,
+        "damage_upgrade": 15,
+        "range_upgrade": 12
+    },
+    "cannon": {
+        "name": "炮塔",
+        "cost": 190,
+        "damage": 35,
+        "range": 100,
+        "fire_rate": 2200,
+        "element": ELEMENT_EARTH,
+        "color": DARK_GRAY,
+        "icon_shape": "cannon",
+        "upgrade_cost": 95,
+        "damage_upgrade": 18,
+        "range_upgrade": 6,
+        "splash_radius": 50,
+        "splash_damage": 0.5
     }
 }
 

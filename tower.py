@@ -29,6 +29,14 @@ class Tower:
         self.slow_effect = config.get("slow_effect", None)
         self.slow_duration = config.get("slow_duration", None)
         self.chain_count = config.get("chain_count", 0)
+        
+        self.pierce = config.get("pierce", False)
+        self.poison_damage = config.get("poison_damage", 0)
+        self.poison_duration = config.get("poison_duration", 0)
+        self.arrow_count = config.get("arrow_count", 1)
+        self.aoe_radius = config.get("aoe_radius", 0)
+        self.splash_radius = config.get("splash_radius", 0)
+        self.splash_damage = config.get("splash_damage", 0.5)
     
     def upgrade(self):
         self.level += 1
@@ -70,12 +78,76 @@ class Tower:
         self.last_fire_time = current_time
         affected_enemies = [self.target]
         
-        self.target.take_damage(self.damage, self.element)
+        if self.arrow_count > 1:
+            targets_in_range = []
+            for enemy in enemies:
+                if enemy.health > 0:
+                    distance = math.sqrt((enemy.x - self.x) ** 2 + (enemy.y - self.y) ** 2)
+                    if distance <= self.range:
+                        targets_in_range.append((enemy, enemy.current_path_index))
+            
+            targets_in_range.sort(key=lambda x: x[1], reverse=True)
+            selected_targets = [t[0] for t in targets_in_range[:self.arrow_count]]
+            
+            for target in selected_targets:
+                if target not in affected_enemies:
+                    affected_enemies.append(target)
+                target.take_damage(self.damage, self.element)
+                
+                if self.slow_effect and self.slow_duration:
+                    target.apply_slow(self.slow_effect, self.slow_duration, current_time)
+                    
+                if self.poison_damage > 0 and self.poison_duration > 0:
+                    target.apply_poison(self.poison_damage, self.poison_duration, current_time)
         
-        if self.slow_effect and self.slow_duration:
-            self.target.apply_slow(self.slow_effect, self.slow_duration, current_time)
+        elif self.aoe_radius > 0:
+            for enemy in enemies:
+                if enemy.health > 0:
+                    distance = math.sqrt((enemy.x - self.x) ** 2 + (enemy.y - self.y) ** 2)
+                    if distance <= self.aoe_radius:
+                        if enemy not in affected_enemies:
+                            affected_enemies.append(enemy)
+                        enemy.take_damage(self.damage, self.element)
         
-        if self.chain_count > 0:
+        else:
+            self.target.take_damage(self.damage, self.element)
+            
+            if self.slow_effect and self.slow_duration:
+                self.target.apply_slow(self.slow_effect, self.slow_duration, current_time)
+                
+            if self.poison_damage > 0 and self.poison_duration > 0:
+                self.target.apply_poison(self.poison_damage, self.poison_duration, current_time)
+            
+            if self.pierce:
+                dx = self.target.x - self.x
+                dy = self.target.y - self.y
+                line_length = math.sqrt(dx * dx + dy * dy)
+                if line_length > 0:
+                    dx = dx / line_length
+                    dy = dy / line_length
+                    
+                    for enemy in enemies:
+                        if enemy != self.target and enemy.health > 0:
+                            ex = enemy.x - self.x
+                            ey = enemy.y - self.y
+                            proj = ex * dx + ey * dy
+                            if proj > 0:
+                                perp_dist = abs(ex * dy - ey * dx)
+                                if perp_dist < 20 and proj < self.range:
+                                    if enemy not in affected_enemies:
+                                        affected_enemies.append(enemy)
+                                    enemy.take_damage(self.damage * 0.7, self.element)
+            
+            if self.splash_radius > 0:
+                for enemy in enemies:
+                    if enemy != self.target and enemy.health > 0:
+                        distance = math.sqrt((enemy.x - self.target.x) ** 2 + (enemy.y - self.target.y) ** 2)
+                        if distance <= self.splash_radius:
+                            if enemy not in affected_enemies:
+                                affected_enemies.append(enemy)
+                            enemy.take_damage(self.damage * self.splash_damage, self.element)
+        
+        if self.chain_count > 0 and self.target:
             remaining_chains = self.chain_count
             last_target = self.target
             
@@ -172,6 +244,115 @@ class Tower:
             pygame.draw.line(screen, YELLOW,
                            (center_x - size//10, center_y + size//10),
                            (center_x + size//6, center_y + size//4), 3)
+        
+        elif self.tower_type == "laser":
+            pygame.draw.rect(screen, self.color,
+                           (center_x - size//6, center_y - size//2,
+                            size//3, size))
+            pygame.draw.rect(screen, DARK_GRAY,
+                           (center_x - size//4, center_y + size//4,
+                            size//2, size//4))
+            pygame.draw.line(screen, RED,
+                           (center_x, center_y - size//2),
+                           (center_x, center_y - size), 3)
+            pygame.draw.circle(screen, (255, 100, 100),
+                             (center_x, center_y - size//2), 4)
+        
+        elif self.tower_type == "poison":
+            pygame.draw.circle(screen, self.color,
+                             (center_x, center_y), size//2)
+            pygame.draw.circle(screen, (0, 80, 0),
+                             (center_x, center_y), size//3)
+            pygame.draw.circle(screen, (0, 150, 0),
+                             (center_x, center_y), size//4)
+            for i in range(3):
+                offset_y = -size//3 + i * size//4
+                pygame.draw.circle(screen, (50, 200, 50),
+                                 (center_x + (i-1)*size//6, center_y + offset_y), 3)
+        
+        elif self.tower_type == "multi":
+            pygame.draw.rect(screen, self.color,
+                           (center_x - size//2, center_y - size//4,
+                            size, size//2))
+            pygame.draw.polygon(screen, self.color,
+                              [(center_x - size//3, center_y - size//4),
+                               (center_x - size//3, center_y - size//2),
+                               (center_x, center_y - size//3)])
+            pygame.draw.polygon(screen, self.color,
+                              [(center_x, center_y - size//4),
+                               (center_x, center_y - size//2),
+                               (center_x + size//3, center_y - size//3)])
+            pygame.draw.polygon(screen, self.color,
+                              [(center_x + size//3, center_y - size//4),
+                               (center_x + size//3, center_y - size//2),
+                               (center_x + size//2, center_y - size//3)])
+        
+        elif self.tower_type == "ice":
+            pygame.draw.polygon(screen, self.color,
+                              [(center_x, center_y - size//2),
+                               (center_x - size//4, center_y - size//4),
+                               (center_x - size//2, center_y),
+                               (center_x - size//4, center_y + size//4),
+                               (center_x, center_y + size//2),
+                               (center_x + size//4, center_y + size//4),
+                               (center_x + size//2, center_y),
+                               (center_x + size//4, center_y - size//4)])
+            pygame.draw.circle(screen, (200, 240, 255),
+                             (center_x, center_y), size//4)
+            for i in range(4):
+                angle = i * 90
+                pygame.draw.line(screen, WHITE,
+                               (center_x, center_y),
+                               (int(center_x + size//3 * math.cos(math.radians(angle))),
+                                int(center_y + size//3 * math.sin(math.radians(angle)))), 2)
+        
+        elif self.tower_type == "sun":
+            pygame.draw.circle(screen, ORANGE,
+                             (center_x, center_y), size//2)
+            pygame.draw.circle(screen, YELLOW,
+                             (center_x, center_y), size//3)
+            pygame.draw.circle(screen, WHITE,
+                             (center_x, center_y), size//6)
+            for i in range(8):
+                angle = i * 45
+                start_x = int(center_x + size//3 * math.cos(math.radians(angle)))
+                start_y = int(center_y + size//3 * math.sin(math.radians(angle)))
+                end_x = int(center_x + size//2 * math.cos(math.radians(angle)))
+                end_y = int(center_y + size//2 * math.sin(math.radians(angle)))
+                pygame.draw.line(screen, YELLOW, (start_x, start_y), (end_x, end_y), 3)
+        
+        elif self.tower_type == "crystal":
+            pygame.draw.polygon(screen, self.color,
+                              [(center_x, center_y - size//2),
+                               (center_x - size//3, center_y),
+                               (center_x, center_y + size//2),
+                               (center_x + size//3, center_y)])
+            pygame.draw.polygon(screen, (200, 100, 255),
+                              [(center_x, center_y - size//3),
+                               (center_x - size//5, center_y),
+                               (center_x, center_y + size//3),
+                               (center_x + size//5, center_y)])
+            pygame.draw.line(screen, WHITE,
+                           (center_x - size//6, center_y - size//4),
+                           (center_x + size//6, center_y - size//4), 2)
+            pygame.draw.line(screen, WHITE,
+                           (center_x - size//4, center_y),
+                           (center_x + size//4, center_y), 2)
+        
+        elif self.tower_type == "cannon":
+            pygame.draw.rect(screen, self.color,
+                           (center_x - size//3, center_y,
+                            size//1.5, size//3))
+            pygame.draw.circle(screen, self.color,
+                             (center_x - size//4, center_y), size//3)
+            pygame.draw.rect(screen, (80, 80, 80),
+                           (center_x, center_y - size//8,
+                            size//2, size//4))
+            pygame.draw.circle(screen, BLACK,
+                             (center_x + size//2, center_y), size//6)
+            pygame.draw.rect(screen, (60, 60, 60),
+                           (center_x - size//3, center_y + size//6,
+                            size//1.5, size//6))
         
         base_rect = pygame.Rect(self.grid_x * GRID_SIZE + 2, 
                                 self.grid_y * GRID_SIZE + 2,

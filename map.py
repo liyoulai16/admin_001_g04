@@ -123,22 +123,59 @@ class GameMap:
         return self.path_points
     
     def draw(self, screen):
+        import random
+        
         for y in range(GRID_ROWS):
             for x in range(GRID_COLS):
                 rect = pygame.Rect(x * GRID_SIZE, y * GRID_SIZE, GRID_SIZE, GRID_SIZE)
+                
                 if self.grid[y][x] == 1:
-                    pygame.draw.rect(screen, DARK_GRAY, rect)
-                    pygame.draw.rect(screen, GRAY, rect, 1)
+                    pygame.draw.rect(screen, PATH_BROWN, rect)
+                    
+                    if (x + y) % 3 == 0:
+                        pygame.draw.rect(screen, PATH_BROWN_LIGHT, 
+                                       (x * GRID_SIZE + 5, y * GRID_SIZE + 5, 8, 8))
+                    elif (x + y) % 3 == 1:
+                        pygame.draw.rect(screen, PATH_BROWN_DARK,
+                                       (x * GRID_SIZE + 25, y * GRID_SIZE + 25, 6, 6))
+                    
+                    pygame.draw.rect(screen, PATH_BROWN_DARK, rect, 1)
                 else:
-                    pygame.draw.rect(screen, LIGHT_GRAY, rect)
-                    pygame.draw.rect(screen, GRAY, rect, 1)
+                    seed = x * 100 + y
+                    if seed % 5 == 0:
+                        pygame.draw.rect(screen, GRASS_GREEN_DARK, rect)
+                    elif seed % 5 == 1:
+                        pygame.draw.rect(screen, GRASS_GREEN_LIGHT, rect)
+                    else:
+                        pygame.draw.rect(screen, GRASS_GREEN, rect)
+                    
+                    if seed % 7 == 0:
+                        pygame.draw.circle(screen, GRASS_GREEN_LIGHT,
+                                         (x * GRID_SIZE + 10, y * GRID_SIZE + 15), 3)
+                    if seed % 11 == 0:
+                        pygame.draw.circle(screen, GRASS_GREEN_DARK,
+                                         (x * GRID_SIZE + 30, y * GRID_SIZE + 25), 2)
+                    
+                    pygame.draw.rect(screen, GRASS_GREEN_DARK, rect, 1)
         
         if self.path_points:
             start = self.path_points[0]
             end = self.path_points[-1]
             
             start_rect = pygame.Rect(start[0] - GRID_SIZE // 2, start[1] - GRID_SIZE // 2, GRID_SIZE, GRID_SIZE)
-            pygame.draw.rect(screen, GREEN, start_rect)
+            pygame.draw.rect(screen, START_GREEN, start_rect)
+            pygame.draw.rect(screen, WHITE, start_rect, 3)
+            
+            start_font = pygame.font.Font(None, 24)
+            start_text = start_font.render("START", True, WHITE)
+            start_text_rect = start_text.get_rect(center=(start[0], start[1]))
+            screen.blit(start_text, start_text_rect)
             
             end_rect = pygame.Rect(end[0] - GRID_SIZE // 2, end[1] - GRID_SIZE // 2, GRID_SIZE, GRID_SIZE)
-            pygame.draw.rect(screen, RED, end_rect)
+            pygame.draw.rect(screen, END_RED, end_rect)
+            pygame.draw.rect(screen, WHITE, end_rect, 3)
+            
+            end_font = pygame.font.Font(None, 24)
+            end_text = end_font.render("END", True, WHITE)
+            end_text_rect = end_text.get_rect(center=(end[0], end[1]))
+            screen.blit(end_text, end_text_rect)

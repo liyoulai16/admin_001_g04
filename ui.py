@@ -1,4 +1,5 @@
 import pygame
+import math
 from config import *
 
 
@@ -82,6 +83,15 @@ class UI:
         self.speed_button = pygame.Rect(wave_btn_x - 140, start_y, 60, btn_height)
         
         self.menu_button = pygame.Rect(wave_btn_x - 210, start_y, 60, btn_height)
+    
+    def get_unlocked_towers(self):
+        if hasattr(self.game, 'current_level') and self.game.current_level in LEVELS:
+            return LEVELS[self.game.current_level].get("unlocked_towers", list(TOWER_TYPES.keys()))
+        return list(TOWER_TYPES.keys())
+    
+    def is_tower_unlocked(self, tower_type):
+        unlocked_towers = self.get_unlocked_towers()
+        return tower_type in unlocked_towers
     
     def draw(self, screen):
         pygame.draw.rect(screen, DARK_GRAY, (0, SCREEN_HEIGHT - UI_HEIGHT, SCREEN_WIDTH, UI_HEIGHT))
@@ -194,24 +204,227 @@ class UI:
             pygame.draw.line(screen, YELLOW,
                            (center_x - size//10, center_y + size//10),
                            (center_x + size//6, center_y + size//4), 3)
+        
+        elif tower_type == "laser":
+            pygame.draw.rect(screen, color,
+                           (center_x - size//6, center_y - size//2,
+                            size//3, size))
+            pygame.draw.rect(screen, DARK_GRAY,
+                           (center_x - size//4, center_y + size//4,
+                            size//2, size//4))
+            pygame.draw.line(screen, RED,
+                           (center_x, center_y - size//2),
+                           (center_x, center_y - size), 3)
+            pygame.draw.circle(screen, (255, 100, 100),
+                             (center_x, center_y - size//2), 4)
+        
+        elif tower_type == "poison":
+            pygame.draw.circle(screen, color,
+                             (center_x, center_y), size//2)
+            pygame.draw.circle(screen, (0, 80, 0),
+                             (center_x, center_y), size//3)
+            pygame.draw.circle(screen, (0, 150, 0),
+                             (center_x, center_y), size//4)
+            for i in range(3):
+                offset_y = -size//3 + i * size//4
+                pygame.draw.circle(screen, (50, 200, 50),
+                                 (center_x + (i-1)*size//6, center_y + offset_y), 3)
+        
+        elif tower_type == "multi":
+            pygame.draw.rect(screen, color,
+                           (center_x - size//2, center_y - size//4,
+                            size, size//2))
+            pygame.draw.polygon(screen, color,
+                              [(center_x - size//3, center_y - size//4),
+                               (center_x - size//3, center_y - size//2),
+                               (center_x, center_y - size//3)])
+            pygame.draw.polygon(screen, color,
+                              [(center_x, center_y - size//4),
+                               (center_x, center_y - size//2),
+                               (center_x + size//3, center_y - size//3)])
+            pygame.draw.polygon(screen, color,
+                              [(center_x + size//3, center_y - size//4),
+                               (center_x + size//3, center_y - size//2),
+                               (center_x + size//2, center_y - size//3)])
+        
+        elif tower_type == "ice":
+            pygame.draw.polygon(screen, color,
+                              [(center_x, center_y - size//2),
+                               (center_x - size//4, center_y - size//4),
+                               (center_x - size//2, center_y),
+                               (center_x - size//4, center_y + size//4),
+                               (center_x, center_y + size//2),
+                               (center_x + size//4, center_y + size//4),
+                               (center_x + size//2, center_y),
+                               (center_x + size//4, center_y - size//4)])
+            pygame.draw.circle(screen, (200, 240, 255),
+                             (center_x, center_y), size//4)
+            for i in range(4):
+                angle = i * 90
+                pygame.draw.line(screen, WHITE,
+                               (center_x, center_y),
+                               (int(center_x + size//3 * math.cos(math.radians(angle))),
+                                int(center_y + size//3 * math.sin(math.radians(angle)))), 2)
+        
+        elif tower_type == "sun":
+            pygame.draw.circle(screen, ORANGE,
+                             (center_x, center_y), size//2)
+            pygame.draw.circle(screen, YELLOW,
+                             (center_x, center_y), size//3)
+            pygame.draw.circle(screen, WHITE,
+                             (center_x, center_y), size//6)
+            for i in range(8):
+                angle = i * 45
+                start_x = int(center_x + size//3 * math.cos(math.radians(angle)))
+                start_y = int(center_y + size//3 * math.sin(math.radians(angle)))
+                end_x = int(center_x + size//2 * math.cos(math.radians(angle)))
+                end_y = int(center_y + size//2 * math.sin(math.radians(angle)))
+                pygame.draw.line(screen, YELLOW, (start_x, start_y), (end_x, end_y), 3)
+        
+        elif tower_type == "crystal":
+            pygame.draw.polygon(screen, color,
+                              [(center_x, center_y - size//2),
+                               (center_x - size//3, center_y),
+                               (center_x, center_y + size//2),
+                               (center_x + size//3, center_y)])
+            pygame.draw.polygon(screen, (200, 100, 255),
+                              [(center_x, center_y - size//3),
+                               (center_x - size//5, center_y),
+                               (center_x, center_y + size//3),
+                               (center_x + size//5, center_y)])
+            pygame.draw.line(screen, WHITE,
+                           (center_x - size//6, center_y - size//4),
+                           (center_x + size//6, center_y - size//4), 2)
+            pygame.draw.line(screen, WHITE,
+                           (center_x - size//4, center_y),
+                           (center_x + size//4, center_y), 2)
+        
+        elif tower_type == "cannon":
+            pygame.draw.rect(screen, color,
+                           (center_x - size//3, center_y,
+                            size//1.5, size//3))
+            pygame.draw.circle(screen, color,
+                             (center_x - size//4, center_y), size//3)
+            pygame.draw.rect(screen, (80, 80, 80),
+                           (center_x, center_y - size//8,
+                            size//2, size//4))
+            pygame.draw.circle(screen, BLACK,
+                             (center_x + size//2, center_y), size//6)
+            pygame.draw.rect(screen, (60, 60, 60),
+                           (center_x - size//3, center_y + size//6,
+                            size//1.5, size//6))
+    
+    def draw_skill_icon(self, screen, skill_type, rect, config):
+        center_x = rect.centerx
+        center_y = rect.centery
+        size = min(rect.width, rect.height) - 16
+        
+        if skill_type == "freeze":
+            pygame.draw.polygon(screen, WHITE,
+                              [(center_x, center_y - size//2),
+                               (center_x - size//3, center_y - size//6),
+                               (center_x - size//4, center_y + size//4),
+                               (center_x, center_y + size//2),
+                               (center_x + size//4, center_y + size//4),
+                               (center_x + size//3, center_y - size//6)])
+            pygame.draw.polygon(screen, (150, 220, 255),
+                              [(center_x, center_y - size//3),
+                               (center_x - size//6, center_y),
+                               (center_x, center_y + size//3),
+                               (center_x + size//6, center_y)])
+        
+        elif skill_type == "meteor":
+            pygame.draw.polygon(screen, ORANGE,
+                              [(center_x - size//4, center_y - size//2),
+                               (center_x + size//4, center_y - size//2),
+                               (center_x + size//2, center_y + size//2),
+                               (center_x - size//2, center_y + size//2)])
+            pygame.draw.circle(screen, YELLOW,
+                             (center_x, center_y), size//4)
+            pygame.draw.polygon(screen, RED,
+                              [(center_x - size//3, center_y + size//3),
+                               (center_x, center_y + size//2),
+                               (center_x + size//3, center_y + size//3)])
+        
+        elif skill_type == "gold_rush":
+            pygame.draw.circle(screen, YELLOW,
+                             (center_x, center_y), size//2)
+            pygame.draw.circle(screen, (200, 180, 0),
+                             (center_x, center_y), size//3)
+            font = pygame.font.Font(None, size)
+            text = font.render("$", True, WHITE)
+            text_rect = text.get_rect(center=(center_x, center_y))
+            screen.blit(text, text_rect)
+    
+    def draw_trap_icon(self, screen, trap_type, rect, config):
+        center_x = rect.centerx
+        center_y = rect.centery
+        size = min(rect.width, rect.height) - 16
+        
+        if trap_type == "spike":
+            pygame.draw.polygon(screen, GRAY,
+                              [(center_x - size//2, center_y + size//2),
+                               (center_x - size//4, center_y - size//2),
+                               (center_x, center_y + size//4),
+                               (center_x + size//4, center_y - size//2),
+                               (center_x + size//2, center_y + size//2)])
+            pygame.draw.line(screen, WHITE,
+                           (center_x - size//3, center_y),
+                           (center_x - size//6, center_y - size//3), 2)
+            pygame.draw.line(screen, WHITE,
+                           (center_x, center_y - size//4),
+                           (center_x, center_y + size//4), 2)
+            pygame.draw.line(screen, WHITE,
+                           (center_x + size//3, center_y),
+                           (center_x + size//6, center_y - size//3), 2)
+        
+        elif trap_type == "slow":
+            pygame.draw.circle(screen, PURPLE,
+                             (center_x, center_y), size//2)
+            pygame.draw.circle(screen, (100, 0, 100),
+                             (center_x, center_y), size//3)
+            pygame.draw.line(screen, WHITE,
+                           (center_x - size//3, center_y),
+                           (center_x + size//3, center_y), 3)
+            pygame.draw.line(screen, WHITE,
+                           (center_x, center_y - size//3),
+                           (center_x, center_y + size//3), 3)
+            pygame.draw.circle(screen, WHITE,
+                             (center_x, center_y), size//6)
     
     def draw_tower_buttons(self, screen):
+        unlocked_towers = self.get_unlocked_towers()
+        
         for btn in self.tower_buttons:
-            pygame.draw.rect(screen, (50, 50, 50), btn["rect"])
+            tower_type = btn["type"]
+            is_unlocked = tower_type in unlocked_towers
+            
+            if is_unlocked:
+                pygame.draw.rect(screen, (50, 50, 50), btn["rect"])
+                self.draw_tower_icon(screen, btn["type"], btn["rect"], btn["config"])
+            else:
+                pygame.draw.rect(screen, DARK_GRAY, btn["rect"])
+                lock_text = self.font.render("🔒", True, GRAY)
+                lock_text_rect = lock_text.get_rect(center=btn["rect"].center)
+                screen.blit(lock_text, lock_text_rect)
+            
             pygame.draw.rect(screen, WHITE, btn["rect"], 2)
             
-            self.draw_tower_icon(screen, btn["type"], btn["rect"], btn["config"])
-            
-            if self.game.selected_tower_type == btn["type"]:
+            if is_unlocked and self.game.selected_tower_type == btn["type"]:
                 pygame.draw.rect(screen, YELLOW, btn["rect"], 4)
             
-            cost_text = self.tiny_font.render(str(btn["config"]["cost"]) + "金", True, WHITE)
-            cost_rect = cost_text.get_rect(center=(btn["rect"].centerx, btn["rect"].bottom - 8))
-            screen.blit(cost_text, cost_rect)
-            
-            name_text = self.tiny_font.render(btn["config"]["name"], True, WHITE)
-            name_rect = name_text.get_rect(center=(btn["rect"].centerx, btn["rect"].y + 8))
-            screen.blit(name_text, name_rect)
+            if is_unlocked:
+                cost_text = self.tiny_font.render(str(btn["config"]["cost"]) + "金", True, WHITE)
+                cost_rect = cost_text.get_rect(center=(btn["rect"].centerx, btn["rect"].bottom - 8))
+                screen.blit(cost_text, cost_rect)
+                
+                name_text = self.tiny_font.render(btn["config"]["name"], True, WHITE)
+                name_rect = name_text.get_rect(center=(btn["rect"].centerx, btn["rect"].y + 8))
+                screen.blit(name_text, name_rect)
+            else:
+                name_text = self.tiny_font.render("未解锁", True, GRAY)
+                name_rect = name_text.get_rect(center=(btn["rect"].centerx, btn["rect"].y + 8))
+                screen.blit(name_text, name_rect)
     
     def draw_skill_buttons(self, screen):
         current_time = pygame.time.get_ticks()
@@ -223,37 +436,41 @@ class UI:
             
             if cooldown_remaining > 0:
                 pygame.draw.rect(screen, GRAY, btn["rect"])
+                self.draw_skill_icon(screen, skill_type, btn["rect"], config)
                 cooldown_text = self.font.render(f"{cooldown_remaining // 1000}s", True, WHITE)
                 cooldown_rect = cooldown_text.get_rect(center=btn["rect"].center)
+                pygame.draw.rect(screen, (0, 0, 0, 180), cooldown_rect.inflate(10, 10))
                 screen.blit(cooldown_text, cooldown_rect)
             else:
                 pygame.draw.rect(screen, config["color"], btn["rect"])
+                self.draw_skill_icon(screen, skill_type, btn["rect"], config)
                 cost_text = self.tiny_font.render(str(config["cost"]) + "金", True, WHITE)
-                cost_rect = cost_text.get_rect(center=(btn["rect"].centerx, btn["rect"].bottom - 12))
+                cost_rect = cost_text.get_rect(center=(btn["rect"].centerx, btn["rect"].bottom - 8))
                 screen.blit(cost_text, cost_rect)
             
             pygame.draw.rect(screen, WHITE, btn["rect"], 2)
             
             if cooldown_remaining <= 0:
                 name_text = self.tiny_font.render(config["name"], True, WHITE)
-                name_rect = name_text.get_rect(center=(btn["rect"].centerx, btn["rect"].y + 12))
+                name_rect = name_text.get_rect(center=(btn["rect"].centerx, btn["rect"].y + 8))
                 screen.blit(name_text, name_rect)
     
     def draw_trap_buttons(self, screen):
         for btn in self.trap_buttons:
             color = btn["config"]["color"]
             pygame.draw.rect(screen, color, btn["rect"])
+            self.draw_trap_icon(screen, btn["type"], btn["rect"], btn["config"])
             pygame.draw.rect(screen, WHITE, btn["rect"], 2)
             
             if self.game.selected_trap_type == btn["type"]:
                 pygame.draw.rect(screen, PURPLE, btn["rect"], 4)
             
             cost_text = self.tiny_font.render(str(btn["config"]["cost"]) + "金", True, WHITE)
-            cost_rect = cost_text.get_rect(center=(btn["rect"].centerx, btn["rect"].bottom - 12))
+            cost_rect = cost_text.get_rect(center=(btn["rect"].centerx, btn["rect"].bottom - 8))
             screen.blit(cost_text, cost_rect)
             
             name_text = self.tiny_font.render(btn["config"]["name"], True, WHITE)
-            name_rect = name_text.get_rect(center=(btn["rect"].centerx, btn["rect"].y + 12))
+            name_rect = name_text.get_rect(center=(btn["rect"].centerx, btn["rect"].y + 8))
             screen.blit(name_text, name_rect)
     
     def draw_wave_button(self, screen):
@@ -334,7 +551,7 @@ class UI:
     def handle_click(self, pos):
         for btn in self.tower_buttons:
             if btn["rect"].collidepoint(pos):
-                if self.game.gold >= btn["config"]["cost"]:
+                if self.is_tower_unlocked(btn["type"]) and self.game.gold >= btn["config"]["cost"]:
                     self.game.selected_tower_type = btn["type"]
                     self.game.selected_tower = None
                     self.game.selected_trap_type = None
