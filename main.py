@@ -67,6 +67,11 @@ class TowerDefenseGame:
         self.highest_unlocked_level = 1
         self.selected_level = 1
         self.level_stars = {}  # 存储每关的星级评价: {level: stars}
+        self.level_page = 1
+        self.LEVELS_PER_PAGE = 10
+        
+        # 目标装饰物（用于让防御塔攻击资源）
+        self.target_decoration = None
         
         # 加载保存的进度
         self.load_progress()
@@ -254,6 +259,7 @@ class TowerDefenseGame:
         self.completed_level = 0
         self.completed_stars = 0
         self.completed_gold_bonus = 0
+        self.target_decoration = None
     
     def get_max_waves_for_level(self):
         return LEVELS[self.current_level]["waves"]
@@ -392,7 +398,17 @@ class TowerDefenseGame:
         
         # 更新塔（应用游戏速度）
         for _ in range(int(self.game_speed)):
-            self.tower_manager.update(self.enemy_spawner.enemies, current_time)
+            gold_earned = self.tower_manager.update(
+                self.enemy_spawner.enemies, 
+                current_time, 
+                self.target_decoration,
+                self.game_map
+            )
+            if gold_earned > 0:
+                self.gold += gold_earned
+                self.score += gold_earned
+            if self.target_decoration and self.target_decoration.get("destroyed", False):
+                self.target_decoration = None
         
         # 更新技能
         self.skill_manager.update(current_time, self.enemy_spawner.enemies)
@@ -598,12 +614,12 @@ class TowerDefenseGame:
     def draw_menu(self):
         self.draw_decorative_background()
         
-        title_bg = pygame.Rect(SCREEN_WIDTH // 2 - 300, 40, 600, 100)
+        title_bg = pygame.Rect(SCREEN_WIDTH // 2 - 300, 40, 600, 120)
         pygame.draw.rect(self.screen, (30, 30, 50, 200), title_bg, border_radius=15)
         pygame.draw.rect(self.screen, GOLD, title_bg, 4, border_radius=15)
         
         title_text = self.font.render(TITLE, True, GOLD)
-        title_rect = title_text.get_rect(center=(SCREEN_WIDTH // 2, 90))
+        title_rect = title_text.get_rect(center=(SCREEN_WIDTH // 2, 85))
         self.screen.blit(title_text, title_rect)
         
         subtitle_text = self.small_font.render("策略塔防 · 元素克制 · 关卡挑战", True, (200, 220, 255))
@@ -878,19 +894,29 @@ class TowerDefenseGame:
         info_rect = info_text.get_rect(center=(SCREEN_WIDTH // 2, 140))
         self.screen.blit(info_text, info_rect)
         
+        total_pages = (MAX_LEVELS + self.LEVELS_PER_PAGE - 1) // self.LEVELS_PER_PAGE
+        page_text = self.small_font.render(f"第 {self.level_page}/{total_pages} 页", True, WHITE)
+        page_rect = page_text.get_rect(center=(SCREEN_WIDTH // 2, 170))
+        pygame.draw.rect(self.screen, (50, 50, 70), page_rect.inflate(20, 10), border_radius=5)
+        self.screen.blit(page_text, page_rect)
+        
         cols = 5
         btn_width = 120
         btn_height = 90
         btn_spacing = 20
         start_x = (SCREEN_WIDTH - (cols * (btn_width + btn_spacing) - btn_spacing)) // 2
-        start_y = 180
+        start_y = 200
         
         self.level_buttons = []
         mouse_pos = pygame.mouse.get_pos()
         
-        for level_num in range(1, MAX_LEVELS + 1):
-            col = (level_num - 1) % cols
-            row = (level_num - 1) // cols
+        start_level = (self.level_page - 1) * self.LEVELS_PER_PAGE + 1
+        end_level = min(self.level_page * self.LEVELS_PER_PAGE, MAX_LEVELS)
+        
+        for level_num in range(start_level, end_level + 1):
+            local_idx = level_num - start_level
+            col = local_idx % cols
+            row = local_idx // cols
             
             btn_x = start_x + col * (btn_width + btn_spacing)
             btn_y = start_y + row * (btn_height + btn_spacing)
@@ -955,7 +981,46 @@ class TowerDefenseGame:
                 lock_text_rect = lock_text.get_rect(center=(btn_x + btn_width // 2, btn_y + btn_height // 2))
                 self.screen.blit(lock_text, lock_text_rect)
         
-        back_rect = pygame.Rect(SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT - 100, 200, 60)
+        self.prev_page_button = None
+        self.next_page_button = None
+        
+        page_btn_width = 80
+        page_btn_height = 40
+        page_btn_y = SCREEN_HEIGHT - 120
+        
+        if self.level_page > 1:
+            prev_rect = pygame.Rect(SCREEN_WIDTH // 2 - 180, page_btn_y, page_btn_width, page_btn_height)
+            prev_hovered = prev_rect.collidepoint(mouse_pos)
+            
+            if prev_hovered:
+                pygame.draw.rect(self.screen, (100, 100, 100), prev_rect, border_radius=8)
+                pygame.draw.rect(self.screen, GOLD, prev_rect, 3, border_radius=8)
+            else:
+                pygame.draw.rect(self.screen, GRAY, prev_rect, border_radius=8)
+                pygame.draw.rect(self.screen, WHITE, prev_rect, 2, border_radius=8)
+            
+            prev_text = self.small_font.render("上一页", True, WHITE)
+            prev_text_rect = prev_text.get_rect(center=prev_rect.center)
+            self.screen.blit(prev_text, prev_text_rect)
+            self.prev_page_button = prev_rect
+        
+        if self.level_page < total_pages:
+            next_rect = pygame.Rect(SCREEN_WIDTH // 2 + 100, page_btn_y, page_btn_width, page_btn_height)
+            next_hovered = next_rect.collidepoint(mouse_pos)
+            
+            if next_hovered:
+                pygame.draw.rect(self.screen, (100, 100, 100), next_rect, border_radius=8)
+                pygame.draw.rect(self.screen, GOLD, next_rect, 3, border_radius=8)
+            else:
+                pygame.draw.rect(self.screen, GRAY, next_rect, border_radius=8)
+                pygame.draw.rect(self.screen, WHITE, next_rect, 2, border_radius=8)
+            
+            next_text = self.small_font.render("下一页", True, WHITE)
+            next_text_rect = next_text.get_rect(center=next_rect.center)
+            self.screen.blit(next_text, next_text_rect)
+            self.next_page_button = next_rect
+        
+        back_rect = pygame.Rect(SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT - 60, 200, 50)
         back_hovered = back_rect.collidepoint(mouse_pos)
         
         if back_hovered:
@@ -975,6 +1040,17 @@ class TowerDefenseGame:
     def handle_level_select_click(self, pos):
         if hasattr(self, 'back_button') and self.back_button.collidepoint(pos):
             self.game_state = MENU
+            return
+        
+        if hasattr(self, 'prev_page_button') and self.prev_page_button and self.prev_page_button.collidepoint(pos):
+            if self.level_page > 1:
+                self.level_page -= 1
+            return
+        
+        if hasattr(self, 'next_page_button') and self.next_page_button and self.next_page_button.collidepoint(pos):
+            total_pages = (MAX_LEVELS + self.LEVELS_PER_PAGE - 1) // self.LEVELS_PER_PAGE
+            if self.level_page < total_pages:
+                self.level_page += 1
             return
         
         if hasattr(self, 'level_buttons'):
@@ -1030,13 +1106,24 @@ class TowerDefenseGame:
         
         dec = self.game_map.get_decoration_at(grid_x, grid_y)
         if dec and dec.get("attackable", False) and not dec.get("destroyed", False):
-            gold_earned = self.game_map.attack_decoration(grid_x, grid_y, damage=10)
-            if gold_earned > 0:
-                self.gold += gold_earned
-                self.score += gold_earned
+            if self.target_decoration == dec:
+                self.target_decoration = None
+            else:
+                self.target_decoration = dec
             self.selected_tower = None
             self.selected_tower_type = None
             self.selected_trap_type = None
+            return
+        
+        clicked_enemy = None
+        for enemy in self.enemy_spawner.enemies:
+            enemy_dist = math.sqrt((enemy.x - pos[0]) ** 2 + (enemy.y - pos[1]) ** 2)
+            if enemy_dist <= enemy.size + 5:
+                clicked_enemy = enemy
+                break
+        
+        if clicked_enemy and self.target_decoration:
+            self.target_decoration = None
             return
         
         clicked_tower = self.tower_manager.get_tower_at(grid_x, grid_y)

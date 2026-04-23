@@ -1,4 +1,7 @@
 {
     "highest_unlocked_level": 5,
-    "current_map_index": 0
+    "current_map_index": 0,
+    "level_stars": {
+        "1": 3
+    }
 }

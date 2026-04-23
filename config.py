@@ -123,59 +123,53 @@ WAVE_INTERVAL = 5000
 ENEMY_SPAWN_INTERVAL = 1000
 
 # 关卡配置
-LEVELS = {
-    1: {
-        "waves": 5,
-        "gold_bonus": 100,
-        "unlocked_towers": ["arrow"]
-    },
-    2: {
-        "waves": 8,
-        "gold_bonus": 150,
-        "unlocked_towers": ["arrow", "fire", "water"]
-    },
-    3: {
-        "waves": 10,
-        "gold_bonus": 200,
-        "unlocked_towers": ["arrow", "fire", "water", "earth", "air"]
-    },
-    4: {
-        "waves": 12,
-        "gold_bonus": 250,
-        "unlocked_towers": ["arrow", "fire", "water", "earth", "air", "ice"]
-    },
-    5: {
-        "waves": 15,
-        "gold_bonus": 300,
-        "unlocked_towers": ["arrow", "fire", "water", "earth", "air", "ice", "poison"]
-    },
-    6: {
-        "waves": 18,
-        "gold_bonus": 350,
-        "unlocked_towers": ["arrow", "fire", "water", "earth", "air", "ice", "poison", "sun"]
-    },
-    7: {
-        "waves": 20,
-        "gold_bonus": 400,
-        "unlocked_towers": ["arrow", "fire", "water", "earth", "air", "ice", "poison", "sun", "cannon", "multi"]
-    },
-    8: {
-        "waves": 22,
-        "gold_bonus": 450,
-        "unlocked_towers": ["arrow", "fire", "water", "earth", "air", "ice", "poison", "sun", "cannon", "multi", "crystal"]
-    },
-    9: {
-        "waves": 25,
-        "gold_bonus": 500,
-        "unlocked_towers": ["arrow", "fire", "water", "earth", "air", "ice", "poison", "sun", "cannon", "multi", "crystal", "laser"]
-    },
-    10: {
-        "waves": 30,
-        "gold_bonus": 1000,
-        "unlocked_towers": ["arrow", "fire", "water", "earth", "air", "ice", "poison", "sun", "cannon", "multi", "crystal", "laser"]
-    }
-}
-MAX_LEVELS = 10
+LEVELS = {}
+
+def generate_levels():
+    levels = {}
+    
+    base_waves = [5, 8, 10, 12, 15, 18, 20, 22, 25, 30]
+    
+    for level in range(1, 31):
+        if level <= 10:
+            waves = base_waves[level - 1]
+        elif level <= 20:
+            waves = base_waves[level - 11] + 5
+        else:
+            waves = base_waves[level - 21] + 10
+        
+        gold_bonus = 100 + (level - 1) * 50
+        if level % 10 == 0:
+            gold_bonus = 1000
+        
+        unlocked_towers = ["arrow"]
+        if level >= 2:
+            unlocked_towers.extend(["fire", "water"])
+        if level >= 3:
+            unlocked_towers.extend(["earth", "air"])
+        if level >= 4:
+            unlocked_towers.append("ice")
+        if level >= 5:
+            unlocked_towers.append("poison")
+        if level >= 6:
+            unlocked_towers.append("sun")
+        if level >= 7:
+            unlocked_towers.extend(["cannon", "multi"])
+        if level >= 8:
+            unlocked_towers.append("crystal")
+        if level >= 9:
+            unlocked_towers.append("laser")
+        
+        levels[level] = {
+            "waves": waves,
+            "gold_bonus": gold_bonus,
+            "unlocked_towers": unlocked_towers
+        }
+    
+    return levels
+
+LEVELS = generate_levels()
+MAX_LEVELS = 30
 
 # 星级评价配置
 STAR_RATINGS = {

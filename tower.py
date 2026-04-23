@@ -50,7 +50,17 @@ class Tower:
     def can_upgrade(self):
         return self.level < 5
     
-    def find_target(self, enemies):
+    def find_target(self, enemies, target_decoration=None, game_map=None):
+        if target_decoration and game_map and not target_decoration.get("destroyed", False):
+            dec_x = target_decoration["grid_x"] * GRID_SIZE + GRID_SIZE // 2
+            dec_y = target_decoration["grid_y"] * GRID_SIZE + GRID_SIZE // 2
+            distance = math.sqrt((dec_x - self.x) ** 2 + (dec_y - self.y) ** 2)
+            if distance <= self.range:
+                self.target = target_decoration
+                self.is_target_decoration = True
+                return target_decoration
+        
+        self.is_target_decoration = False
         best_target = None
         max_progress = -1
         
@@ -65,17 +75,28 @@ class Tower:
         self.target = best_target
         return best_target
     
-    def fire(self, enemies, current_time):
+    def fire(self, enemies, current_time, target_decoration=None, game_map=None):
         if current_time - self.last_fire_time < self.fire_rate:
             return []
         
-        if not self.target or self.target.health <= 0:
-            self.find_target(enemies)
+        if hasattr(self, 'is_target_decoration') and self.is_target_decoration:
+            if not self.target or self.target.get("destroyed", False) or self.target.get("health", 0) <= 0:
+                self.find_target(enemies, target_decoration, game_map)
+        else:
+            if not self.target or getattr(self.target, 'health', 0) <= 0:
+                self.find_target(enemies, target_decoration, game_map)
         
         if not self.target:
             return []
         
         self.last_fire_time = current_time
+        
+        if hasattr(self, 'is_target_decoration') and self.is_target_decoration:
+            dec_grid_x = self.target["grid_x"]
+            dec_grid_y = self.target["grid_y"]
+            gold_earned = game_map.attack_decoration(dec_grid_x, dec_grid_y, self.damage)
+            return {"gold_earned": gold_earned, "is_decoration": True}
+        
         affected_enemies = [self.target]
         
         if self.arrow_count > 1:
@@ -167,11 +188,11 @@ class Tower:
                     affected_enemies.append(nearest_enemy)
                     last_target = nearest_enemy
         
-        return affected_enemies
+        return {"enemies": affected_enemies, "is_decoration": False}
     
-    def update(self, enemies, current_time):
-        self.find_target(enemies)
-        return self.fire(enemies, current_time)
+    def update(self, enemies, current_time, target_decoration=None, game_map=None):
+        self.find_target(enemies, target_decoration, game_map)
+        return self.fire(enemies, current_time, target_decoration, game_map)
     
     def draw_icon(self, screen):
         center_x = self.grid_x * GRID_SIZE + GRID_SIZE // 2
@@ -434,9 +455,234 @@ class Tower:
             
             pygame.draw.circle(screen, YELLOW, (self.x, self.y), self.range, 2)
         
-        if self.target and self.target.health > 0:
-            pygame.draw.line(screen, self.color, (self.x, self.y),
-                           (int(self.target.x), int(self.target.y)), 3)
+        if self.target:
+            if hasattr(self, 'is_target_decoration') and self.is_target_decoration:
+                if not self.target.get("destroyed", False) and self.target.get("health", 0) > 0:
+                    target_x = self.target["grid_x"] * GRID_SIZE + GRID_SIZE // 2
+                    target_y = self.target["grid_y"] * GRID_SIZE + GRID_SIZE // 2
+                    self.draw_attack_effect(screen, self.x, self.y, target_x, target_y)
+            elif hasattr(self.target, 'health') and self.target.health > 0:
+                target_x = int(self.target.x)
+                target_y = int(self.target.y)
+                self.draw_attack_effect(screen, self.x, self.y, target_x, target_y)
+    
+    def draw_attack_effect(self, screen, start_x, start_y, end_x, end_y):
+        current_time = pygame.time.get_ticks()
+        
+        if self.tower_type == "arrow":
+            angle = math.atan2(end_y - start_y, end_x - start_x)
+            arrow_length = 15
+            arrow_head_size = 8
+            
+            mid_x = (start_x + end_x) // 2
+            mid_y = (start_y + end_y) // 2
+            
+            pygame.draw.line(screen, BROWN, (start_x, start_y), (end_x, end_y), 3)
+            
+            arrow_tip_x = end_x
+            arrow_tip_y = end_y
+            
+            left_x = arrow_tip_x - arrow_head_size * math.cos(angle - 0.5)
+            left_y = arrow_tip_y - arrow_head_size * math.sin(angle - 0.5)
+            right_x = arrow_tip_x - arrow_head_size * math.cos(angle + 0.5)
+            right_y = arrow_tip_y - arrow_head_size * math.sin(angle + 0.5)
+            
+            pygame.draw.polygon(screen, (180, 100, 50), [
+                (arrow_tip_x, arrow_tip_y),
+                (left_x, left_y),
+                (right_x, right_y)
+            ])
+            
+            pygame.draw.polygon(screen, WHITE, [
+                (start_x, start_y),
+                (start_x - 6 * math.cos(angle - 1.0), start_y - 6 * math.sin(angle - 1.0)),
+                (start_x - 6 * math.cos(angle + 1.0), start_y - 6 * math.sin(angle + 1.0))
+            ])
+        
+        elif self.tower_type == "fire":
+            flame_count = 5
+            for i in range(flame_count):
+                t = (i + 0.5) / flame_count
+                x = int(start_x + (end_x - start_x) * t)
+                y = int(start_y + (end_y - start_y) * t)
+                
+                offset = math.sin(current_time / 100 + i) * 3
+                flame_size = 8 - i
+                
+                pygame.draw.circle(screen, RED, (x + int(offset), y), flame_size)
+                pygame.draw.circle(screen, ORANGE, (x + int(offset), y), flame_size - 2)
+                pygame.draw.circle(screen, YELLOW, (x + int(offset), y), flame_size - 4)
+        
+        elif self.tower_type == "water":
+            wave_offset = math.sin(current_time / 200) * 2
+            pygame.draw.line(screen, BLUE, (start_x, start_y), (end_x, end_y), 4)
+            
+            drop_count = 4
+            for i in range(drop_count):
+                t = (i + 1) / (drop_count + 1)
+                x = int(start_x + (end_x - start_x) * t + wave_offset)
+                y = int(start_y + (end_y - start_y) * t)
+                pygame.draw.circle(screen, (100, 200, 255), (x, y), 4)
+                pygame.draw.circle(screen, (150, 220, 255), (x, y), 2)
+        
+        elif self.tower_type == "earth":
+            rock_count = 3
+            for i in range(rock_count):
+                t = (i + 0.5) / rock_count
+                x = int(start_x + (end_x - start_x) * t)
+                y = int(start_y + (end_y - start_y) * t)
+                
+                rock_size = 6
+                pygame.draw.rect(screen, BROWN, 
+                               (x - rock_size, y - rock_size, rock_size * 2, rock_size * 2))
+                pygame.draw.rect(screen, (101, 67, 33),
+                               (x - rock_size + 1, y - rock_size + 1, rock_size * 2 - 2, rock_size * 2 - 2))
+        
+        elif self.tower_type == "air":
+            lightning_segments = 8
+            points = [(start_x, start_y)]
+            
+            for i in range(1, lightning_segments):
+                t = i / lightning_segments
+                base_x = start_x + (end_x - start_x) * t
+                base_y = start_y + (end_y - start_y) * t
+                offset = math.sin(current_time / 50 + i * 2) * 8
+                points.append((int(base_x + offset), int(base_y)))
+            
+            points.append((end_x, end_y))
+            
+            pygame.draw.lines(screen, CYAN, False, points, 3)
+            pygame.draw.lines(screen, YELLOW, False, points, 1)
+            
+            spark_positions = [2, 4, 6]
+            for idx in spark_positions:
+                if idx < len(points):
+                    pygame.draw.circle(screen, YELLOW, points[idx], 3)
+        
+        elif self.tower_type == "laser":
+            pulse_size = math.sin(current_time / 100) * 2 + 4
+            pygame.draw.line(screen, RED, (start_x, start_y), (end_x, end_y), int(pulse_size))
+            pygame.draw.line(screen, (255, 100, 100), (start_x, start_y), (end_x, end_y), int(pulse_size - 2))
+            pygame.draw.circle(screen, (255, 50, 50), (end_x, end_y), 6)
+            pygame.draw.circle(screen, YELLOW, (end_x, end_y), 3)
+        
+        elif self.tower_type == "poison":
+            drop_count = 5
+            for i in range(drop_count):
+                t = (i + 0.5) / drop_count
+                x = int(start_x + (end_x - start_x) * t)
+                y = int(start_y + (end_y - start_y) * t)
+                
+                float_offset = math.sin(current_time / 150 + i) * 4
+                bubble_size = 5
+                
+                pygame.draw.circle(screen, DARK_GREEN, (x, y + int(float_offset)), bubble_size)
+                pygame.draw.circle(screen, (0, 150, 0), (x, y + int(float_offset)), bubble_size - 2)
+                pygame.draw.circle(screen, (50, 200, 50), (x + 2, y + int(float_offset) - 2), 2)
+        
+        elif self.tower_type == "multi":
+            base_angle = math.atan2(end_y - start_y, end_x - start_x)
+            angles = [base_angle - 0.3, base_angle, base_angle + 0.3]
+            
+            for angle in angles:
+                arrow_length = 20
+                arrow_x = start_x + arrow_length * math.cos(angle)
+                arrow_y = start_y + arrow_length * math.sin(angle)
+                
+                pygame.draw.line(screen, GOLD, (start_x, start_y), (end_x, end_y), 2)
+                
+                arrow_tip_x = end_x
+                arrow_tip_y = end_y
+                arrow_head_size = 5
+                
+                left_x = arrow_tip_x - arrow_head_size * math.cos(angle - 0.5)
+                left_y = arrow_tip_y - arrow_head_size * math.sin(angle - 0.5)
+                right_x = arrow_tip_x - arrow_head_size * math.cos(angle + 0.5)
+                right_y = arrow_tip_y - arrow_head_size * math.sin(angle + 0.5)
+                
+                pygame.draw.polygon(screen, (200, 170, 0), [
+                    (arrow_tip_x, arrow_tip_y),
+                    (left_x, left_y),
+                    (right_x, right_y)
+                ])
+        
+        elif self.tower_type == "ice":
+            ice_pulse = math.sin(current_time / 200) * 2
+            pygame.draw.line(screen, (100, 200, 255), (start_x, start_y), (end_x, end_y), 4 + int(ice_pulse))
+            pygame.draw.line(screen, WHITE, (start_x, start_y), (end_x, end_y), 2)
+            
+            crystal_positions = [0.25, 0.5, 0.75]
+            for t in crystal_positions:
+                x = int(start_x + (end_x - start_x) * t)
+                y = int(start_y + (end_y - start_y) * t)
+                
+                size = 5
+                pygame.draw.polygon(screen, (200, 240, 255), [
+                    (x, y - size),
+                    (x + size, y),
+                    (x, y + size),
+                    (x - size, y)
+                ])
+                pygame.draw.circle(screen, WHITE, (x, y), 2)
+        
+        elif self.tower_type == "sun":
+            ray_count = 8
+            for i in range(ray_count):
+                angle = math.radians(i * 45 + current_time / 50)
+                ray_length = 15
+                
+                mid_x = (start_x + end_x) // 2
+                mid_y = (start_y + end_y) // 2
+                
+                pygame.draw.line(screen, YELLOW, (start_x, start_y), (end_x, end_y), 5)
+                pygame.draw.line(screen, ORANGE, (start_x, start_y), (end_x, end_y), 3)
+                
+                ray_start_x = start_x + ray_length * math.cos(angle)
+                ray_start_y = start_y + ray_length * math.sin(angle)
+                ray_end_x = start_x + (ray_length + 8) * math.cos(angle)
+                ray_end_y = start_y + (ray_length + 8) * math.sin(angle)
+                
+                pygame.draw.line(screen, YELLOW, (int(ray_start_x), int(ray_start_y)), 
+                               (int(ray_end_x), int(ray_end_y)), 2)
+            
+            pygame.draw.circle(screen, ORANGE, (start_x, start_y), 12)
+            pygame.draw.circle(screen, YELLOW, (start_x, start_y), 8)
+            pygame.draw.circle(screen, WHITE, (start_x, start_y), 4)
+        
+        elif self.tower_type == "crystal":
+            pulse = math.sin(current_time / 150) * 3
+            pygame.draw.line(screen, PURPLE, (start_x, start_y), (end_x, end_y), 4 + int(pulse))
+            pygame.draw.line(screen, (200, 100, 255), (start_x, start_y), (end_x, end_y), 2)
+            
+            sparkles = [0.3, 0.5, 0.7]
+            for t in sparkles:
+                x = int(start_x + (end_x - start_x) * t)
+                y = int(start_y + (end_y - start_y) * t)
+                sparkle_offset = math.sin(current_time / 100 + t * 10) * 4
+                pygame.draw.circle(screen, WHITE, (x + int(sparkle_offset), y), 3)
+        
+        elif self.tower_type == "cannon":
+            angle = math.atan2(end_y - start_y, end_x - start_x)
+            pygame.draw.line(screen, DARK_GRAY, (start_x, start_y), (end_x, end_y), 6)
+            
+            ball_t = 0.7
+            ball_x = int(start_x + (end_x - start_x) * ball_t)
+            ball_y = int(start_y + (end_y - start_y) * ball_t)
+            
+            ball_size = 8
+            pygame.draw.circle(screen, BLACK, (ball_x, ball_y), ball_size)
+            pygame.draw.circle(screen, (80, 80, 80), (ball_x, ball_y), ball_size - 2)
+            
+            smoke_positions = [0.1, 0.25, 0.4]
+            for t in smoke_positions:
+                smoke_x = int(start_x + (ball_x - start_x) * t)
+                smoke_y = int(start_y + (ball_y - start_y) * t)
+                smoke_size = int(4 * t + 2)
+                pygame.draw.circle(screen, GRAY, (smoke_x, smoke_y), smoke_size)
+                pygame.draw.circle(screen, (150, 150, 150), (smoke_x, smoke_y), smoke_size - 1)
+        
+        else:
+            pygame.draw.line(screen, self.color, (start_x, start_y), (end_x, end_y), 3)
 
 
 class TowerManager:
@@ -478,9 +724,13 @@ class TowerManager:
             return True
         return False
     
-    def update(self, enemies, current_time):
+    def update(self, enemies, current_time, target_decoration=None, game_map=None):
+        total_gold_earned = 0
         for tower in self.towers:
-            tower.update(enemies, current_time)
+            result = tower.update(enemies, current_time, target_decoration, game_map)
+            if isinstance(result, dict) and result.get("is_decoration"):
+                total_gold_earned += result.get("gold_earned", 0)
+        return total_gold_earned
     
     def draw(self, screen):
         for tower in self.towers:
