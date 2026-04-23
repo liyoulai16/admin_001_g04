@@ -30,12 +30,24 @@ class Enemy:
         self.slow_amount = 1.0
         self.slow_end_time = 0
         
+        self.poisoned = False
+        self.poison_damage = 0
+        self.poison_end_time = 0
+        self.last_poison_tick = 0
+        
         self.effects = []
     
     def apply_slow(self, amount, duration, current_time):
         self.slowed = True
         self.slow_amount = min(self.slow_amount, amount)
         self.slow_end_time = max(self.slow_end_time, current_time + duration)
+    
+    def apply_poison(self, damage, duration, current_time):
+        self.poisoned = True
+        self.poison_damage = max(self.poison_damage, damage)
+        self.poison_end_time = max(self.poison_end_time, current_time + duration)
+        if self.last_poison_tick == 0:
+            self.last_poison_tick = current_time
     
     def take_damage(self, damage, attacker_element=None):
         if attacker_element and self.element:
@@ -52,6 +64,15 @@ class Enemy:
         if self.slowed and current_time >= self.slow_end_time:
             self.slowed = False
             self.slow_amount = 1.0
+        
+        if self.poisoned and current_time >= self.poison_end_time:
+            self.poisoned = False
+            self.poison_damage = 0
+            self.last_poison_tick = 0
+        
+        if self.poisoned and current_time - self.last_poison_tick >= 500:
+            self.health -= self.poison_damage
+            self.last_poison_tick = current_time
         
         actual_speed = self.speed * self.slow_amount
         
@@ -82,6 +103,9 @@ class Enemy:
         
         if self.slowed:
             pygame.draw.circle(screen, BLUE, (int(self.x), int(self.y)), self.size + 4, 2)
+        
+        if self.poisoned:
+            pygame.draw.circle(screen, DARK_GREEN, (int(self.x), int(self.y)), self.size + 6, 2)
         
         bar_width = self.size * 2
         bar_height = 4

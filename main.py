@@ -54,6 +54,10 @@ class TowerDefenseGame:
         # 地图选择
         self.current_map_index = 0
         self.available_maps = ["经典路径", "S型路径", "Z型路径"]
+        
+        # 关卡进度
+        self.highest_unlocked_level = 1
+        self.selected_level = 1
     
     def reset_game(self):
         self.gold = STARTING_GOLD
@@ -165,6 +169,10 @@ class TowerDefenseGame:
                 # 检查是否完成当前关卡
                 max_waves = self.get_max_waves_for_level()
                 if self.wave > max_waves:
+                    # 解锁下一关
+                    if self.current_level < MAX_LEVELS:
+                        self.highest_unlocked_level = max(self.highest_unlocked_level, self.current_level + 1)
+                    
                     # 尝试进入下一关
                     if self.start_next_level():
                         self.level_completed = True
@@ -278,24 +286,43 @@ class TowerDefenseGame:
         
         # 标题
         title_text = self.font.render(TITLE, True, BLACK)
-        title_rect = title_text.get_rect(center=(SCREEN_WIDTH // 2, 100))
+        title_rect = title_text.get_rect(center=(SCREEN_WIDTH // 2, 80))
         self.screen.blit(title_text, title_rect)
+        
+        # 游戏说明
+        instruction_title = self.small_font.render("游戏说明:", True, BLUE)
+        self.screen.blit(instruction_title, (50, 150))
+        
+        instructions = [
+            "1. 点击底部防御塔图标，然后点击地图空地放置防御塔",
+            "2. 点击技能图标使用特殊技能（有冷却时间）",
+            "3. 点击陷阱图标，然后点击路径放置陷阱",
+            "4. 点击已有防御塔可进行升级或出售",
+            "5. 点击\"开始波次\"按钮开始敌人进攻",
+            "6. 元素克制：火克土、水克火、土克风、风克水",
+            "7. 通关前一关解锁下一关，同时解锁更多防御塔"
+        ]
+        
+        for i, instruction in enumerate(instructions):
+            text = self.tiny_font if hasattr(self, 'tiny_font') else self.small_font
+            inst_text = self.small_font.render(instruction, True, BLACK)
+            self.screen.blit(inst_text, (50, 180 + i * 28))
         
         # 地图选择
         map_text = self.font.render("选择地图:", True, BLACK)
-        map_rect = map_text.get_rect(center=(SCREEN_WIDTH // 2, 200))
+        map_rect = map_text.get_rect(center=(SCREEN_WIDTH // 2, 400))
         self.screen.blit(map_text, map_rect)
         
         for i, map_name in enumerate(self.available_maps):
             color = GREEN if i == self.current_map_index else GRAY
-            btn_rect = pygame.Rect(SCREEN_WIDTH // 2 - 100, 250 + i * 60, 200, 50)
+            btn_rect = pygame.Rect(SCREEN_WIDTH // 2 - 100, 450 + i * 60, 200, 50)
             pygame.draw.rect(self.screen, color, btn_rect)
             btn_text = self.font.render(map_name, True, WHITE)
             btn_text_rect = btn_text.get_rect(center=btn_rect.center)
             self.screen.blit(btn_text, btn_text_rect)
         
         # 开始按钮
-        start_rect = pygame.Rect(SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT - 150, 200, 60)
+        start_rect = pygame.Rect(SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT - 120, 200, 60)
         pygame.draw.rect(self.screen, BLUE, start_rect)
         start_text = self.font.render("开始游戏", True, WHITE)
         start_text_rect = start_text.get_rect(center=start_rect.center)
@@ -362,18 +389,106 @@ class TowerDefenseGame:
         pygame.display.flip()
     
     def handle_menu_click(self, pos):
-        # 检查地图选择
         for i in range(len(self.available_maps)):
-            btn_rect = pygame.Rect(SCREEN_WIDTH // 2 - 100, 250 + i * 60, 200, 50)
+            btn_rect = pygame.Rect(SCREEN_WIDTH // 2 - 100, 450 + i * 60, 200, 50)
             if btn_rect.collidepoint(pos):
-                self.current_map_index = i
+                if i == 0:
+                    self.current_map_index = i
+                    self.game_state = LEVEL_SELECT
+                else:
+                    self.current_map_index = i
                 return
         
-        # 检查开始按钮
-        start_rect = pygame.Rect(SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT - 150, 200, 60)
+        start_rect = pygame.Rect(SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT - 120, 200, 60)
         if start_rect.collidepoint(pos):
-            self.reset_game()
-            self.game_state = PLAYING
+            if self.current_map_index == 0:
+                self.game_state = LEVEL_SELECT
+            else:
+                self.reset_game()
+                self.game_state = PLAYING
+    
+    def draw_level_select(self):
+        self.screen.fill(LIGHT_GRAY)
+        
+        title_text = self.font.render("选择关卡", True, BLACK)
+        title_rect = title_text.get_rect(center=(SCREEN_WIDTH // 2, 80))
+        self.screen.blit(title_text, title_rect)
+        
+        info_text = self.small_font.render(f"已解锁至第 {self.highest_unlocked_level} 关", True, BLUE)
+        info_rect = info_text.get_rect(center=(SCREEN_WIDTH // 2, 130))
+        self.screen.blit(info_text, info_rect)
+        
+        cols = 5
+        btn_width = 120
+        btn_height = 80
+        btn_spacing = 20
+        start_x = (SCREEN_WIDTH - (cols * (btn_width + btn_spacing) - btn_spacing)) // 2
+        start_y = 180
+        
+        self.level_buttons = []
+        
+        for level_num in range(1, MAX_LEVELS + 1):
+            col = (level_num - 1) % cols
+            row = (level_num - 1) // cols
+            
+            btn_x = start_x + col * (btn_width + btn_spacing)
+            btn_y = start_y + row * (btn_height + btn_spacing)
+            
+            btn_rect = pygame.Rect(btn_x, btn_y, btn_width, btn_height)
+            self.level_buttons.append({
+                "rect": btn_rect,
+                "level": level_num,
+                "unlocked": level_num <= self.highest_unlocked_level
+            })
+            
+            if level_num <= self.highest_unlocked_level:
+                if level_num == self.highest_unlocked_level:
+                    pygame.draw.rect(self.screen, GOLD, btn_rect)
+                else:
+                    pygame.draw.rect(self.screen, GREEN, btn_rect)
+                pygame.draw.rect(self.screen, WHITE, btn_rect, 3)
+                
+                level_text = self.font.render(str(level_num), True, WHITE)
+                level_text_rect = level_text.get_rect(center=(btn_x + btn_width // 2, btn_y + btn_height // 3))
+                self.screen.blit(level_text, level_text_rect)
+                
+                name_text = self.tiny_font if hasattr(self, 'tiny_font') else self.small_font
+                level_name = LEVELS[level_num]["name"]
+                name_text = self.small_font.render(level_name.split(" - ")[-1] if " - " in level_name else level_name, True, WHITE)
+                name_text_rect = name_text.get_rect(center=(btn_x + btn_width // 2, btn_y + btn_height * 2 // 3))
+                self.screen.blit(name_text, name_text_rect)
+            else:
+                pygame.draw.rect(self.screen, DARK_GRAY, btn_rect)
+                pygame.draw.rect(self.screen, GRAY, btn_rect, 3)
+                
+                lock_text = self.font.render("🔒", True, GRAY)
+                lock_text_rect = lock_text.get_rect(center=(btn_x + btn_width // 2, btn_y + btn_height // 2))
+                self.screen.blit(lock_text, lock_text_rect)
+        
+        back_rect = pygame.Rect(SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT - 100, 200, 60)
+        pygame.draw.rect(self.screen, BLUE, back_rect)
+        pygame.draw.rect(self.screen, WHITE, back_rect, 2)
+        back_text = self.font.render("返回", True, WHITE)
+        back_text_rect = back_text.get_rect(center=back_rect.center)
+        self.screen.blit(back_text, back_text_rect)
+        self.back_button = back_rect
+        
+        pygame.display.flip()
+    
+    def handle_level_select_click(self, pos):
+        if hasattr(self, 'back_button') and self.back_button.collidepoint(pos):
+            self.game_state = MENU
+            return
+        
+        if hasattr(self, 'level_buttons'):
+            for btn in self.level_buttons:
+                if btn["rect"].collidepoint(pos) and btn["unlocked"]:
+                    self.selected_level = btn["level"]
+                    self.current_level = btn["level"]
+                    self.reset_game()
+                    self.current_level = btn["level"]
+                    self.game_state = PLAYING
+                    return
     
     def handle_game_over_click(self, pos):
         restart_rect = pygame.Rect(SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT - 200, 200, 60)
@@ -437,6 +552,8 @@ class TowerDefenseGame:
                 elif event.type == pygame.MOUSEBUTTONDOWN:
                     if self.game_state == MENU:
                         self.handle_menu_click(event.pos)
+                    elif self.game_state == LEVEL_SELECT:
+                        self.handle_level_select_click(event.pos)
                     elif self.game_state == PLAYING:
                         self.handle_playing_click(event.pos)
                     elif self.game_state in [GAME_OVER, VICTORY]:
@@ -456,6 +573,8 @@ class TowerDefenseGame:
             
             if self.game_state == MENU:
                 self.draw_menu()
+            elif self.game_state == LEVEL_SELECT:
+                self.draw_level_select()
             elif self.game_state == PLAYING:
                 self.update()
                 self.draw()
