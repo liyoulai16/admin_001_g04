@@ -58,104 +58,192 @@ class GameMap:
         self.decorations = []
         self.streams = []
         self.grass_variation = {}
-        self.load_map(0)
+        self.current_level = 1
+        self.load_map(1)
     
-    def load_map(self, map_index):
+    def load_map(self, level):
+        self.current_level = level
         self.grid = [[0 for _ in range(GRID_COLS)] for _ in range(GRID_ROWS)]
         self.decorations = []
         self.streams = []
         
-        if map_index == 0:
-            self.create_classic_path()
-        elif map_index == 1:
-            self.create_s_path()
-        elif map_index == 2:
-            self.create_z_path()
+        if level == 1:
+            self.create_path_level_1()
+        elif level == 2:
+            self.create_path_level_2()
+        elif level == 3:
+            self.create_path_level_3()
+        elif level == 4:
+            self.create_path_level_4()
+        elif level == 5:
+            self.create_path_level_5()
+        elif level == 6:
+            self.create_path_level_6()
+        elif level == 7:
+            self.create_path_level_7()
+        elif level == 8:
+            self.create_path_level_8()
+        elif level == 9:
+            self.create_path_level_9()
+        elif level == 10:
+            self.create_path_level_10()
         else:
-            self.create_classic_path()
+            self.create_path_level_1()
         
         self.generate_decorations()
         self.generate_streams()
     
-    def create_classic_path(self):
+    def add_path_cell(self, x, y):
+        if 0 <= x < GRID_COLS and 0 <= y < GRID_ROWS:
+            self.grid[y][x] = 1
+            self.path_grid.add((x, y))
+            self.path_points.append((x * GRID_SIZE + GRID_SIZE // 2, y * GRID_SIZE + GRID_SIZE // 2))
+    
+    def add_horizontal_path(self, start_x, end_x, y):
+        step = 1 if start_x <= end_x else -1
+        for x in range(start_x, end_x + step, step):
+            self.add_path_cell(x, y)
+    
+    def add_vertical_path(self, start_y, end_y, x):
+        step = 1 if start_y <= end_y else -1
+        for y in range(start_y, end_y + step, step):
+            self.add_path_cell(x, y)
+    
+    def create_path_level_1(self):
         self.path_points = []
         self.path_grid = set()
         
-        path_x = 0
         path_y = 5
-        
-        for x in range(GRID_COLS // 4):
-            self.grid[path_y][x] = 1
-            self.path_grid.add((x, path_y))
-            self.path_points.append((x * GRID_SIZE + GRID_SIZE // 2, path_y * GRID_SIZE + GRID_SIZE // 2))
-        
-        for y in range(path_y, GRID_ROWS - 3):
-            self.grid[y][GRID_COLS // 4] = 1
-            self.path_grid.add((GRID_COLS // 4, y))
-            self.path_points.append(((GRID_COLS // 4) * GRID_SIZE + GRID_SIZE // 2, y * GRID_SIZE + GRID_SIZE // 2))
-        
-        for x in range(GRID_COLS // 4, 3 * GRID_COLS // 4):
-            self.grid[GRID_ROWS - 3][x] = 1
-            self.path_grid.add((x, GRID_ROWS - 3))
-            self.path_points.append((x * GRID_SIZE + GRID_SIZE // 2, (GRID_ROWS - 3) * GRID_SIZE + GRID_SIZE // 2))
-        
-        for y in range(GRID_ROWS - 3, 2, -1):
-            self.grid[y][3 * GRID_COLS // 4] = 1
-            self.path_grid.add((3 * GRID_COLS // 4, y))
-            self.path_points.append(((3 * GRID_COLS // 4) * GRID_SIZE + GRID_SIZE // 2, y * GRID_SIZE + GRID_SIZE // 2))
-        
-        for x in range(3 * GRID_COLS // 4, GRID_COLS):
-            self.grid[2][x] = 1
-            self.path_grid.add((x, 2))
-            self.path_points.append((x * GRID_SIZE + GRID_SIZE // 2, 2 * GRID_SIZE + GRID_SIZE // 2))
+        self.add_horizontal_path(0, GRID_COLS // 4, path_y)
+        self.add_vertical_path(path_y + 1, GRID_ROWS - 3, GRID_COLS // 4)
+        self.add_horizontal_path(GRID_COLS // 4 + 1, 3 * GRID_COLS // 4, GRID_ROWS - 3)
+        self.add_vertical_path(GRID_ROWS - 4, 2, 3 * GRID_COLS // 4)
+        self.add_horizontal_path(3 * GRID_COLS // 4 + 1, GRID_COLS - 1, 2)
     
-    def create_s_path(self):
+    def create_path_level_2(self):
         self.path_points = []
         self.path_grid = set()
         
-        for x in range(GRID_COLS // 2):
-            self.grid[2][x] = 1
-            self.path_grid.add((x, 2))
-            self.path_points.append((x * GRID_SIZE + GRID_SIZE // 2, 2 * GRID_SIZE + GRID_SIZE // 2))
-        
-        for y in range(2, GRID_ROWS - 2):
-            self.grid[y][GRID_COLS // 2] = 1
-            self.path_grid.add((GRID_COLS // 2, y))
-            self.path_points.append(((GRID_COLS // 2) * GRID_SIZE + GRID_SIZE // 2, y * GRID_SIZE + GRID_SIZE // 2))
-        
-        for x in range(GRID_COLS // 2, GRID_COLS):
-            self.grid[GRID_ROWS - 2][x] = 1
-            self.path_grid.add((x, GRID_ROWS - 2))
-            self.path_points.append((x * GRID_SIZE + GRID_SIZE // 2, (GRID_ROWS - 2) * GRID_SIZE + GRID_SIZE // 2))
+        self.add_horizontal_path(0, GRID_COLS // 2, 2)
+        self.add_vertical_path(3, GRID_ROWS - 3, GRID_COLS // 2)
+        self.add_horizontal_path(GRID_COLS // 2 + 1, GRID_COLS - 1, GRID_ROWS - 3)
     
-    def create_z_path(self):
+    def create_path_level_3(self):
         self.path_points = []
         self.path_grid = set()
         
-        for x in range(GRID_COLS // 3):
-            self.grid[2][x] = 1
-            self.path_grid.add((x, 2))
-            self.path_points.append((x * GRID_SIZE + GRID_SIZE // 2, 2 * GRID_SIZE + GRID_SIZE // 2))
+        self.add_horizontal_path(0, GRID_COLS // 3, 2)
+        self.add_vertical_path(3, GRID_ROWS // 2, GRID_COLS // 3)
+        self.add_horizontal_path(GRID_COLS // 3 + 1, 2 * GRID_COLS // 3, GRID_ROWS // 2)
+        self.add_vertical_path(GRID_ROWS // 2 + 1, GRID_ROWS - 4, 2 * GRID_COLS // 3)
+        self.add_horizontal_path(2 * GRID_COLS // 3 + 1, GRID_COLS - 1, GRID_ROWS - 4)
+    
+    def create_path_level_4(self):
+        self.path_points = []
+        self.path_grid = set()
         
-        for y in range(2, GRID_ROWS // 2):
-            self.grid[y][GRID_COLS // 3] = 1
-            self.path_grid.add((GRID_COLS // 3, y))
-            self.path_points.append(((GRID_COLS // 3) * GRID_SIZE + GRID_SIZE // 2, y * GRID_SIZE + GRID_SIZE // 2))
+        self.add_vertical_path(0, GRID_ROWS - 1, 2)
+        self.add_horizontal_path(3, GRID_COLS - 3, GRID_ROWS - 1)
+        self.add_vertical_path(GRID_ROWS - 2, 0, GRID_COLS - 3)
+        self.add_horizontal_path(GRID_COLS - 4, 2, 0)
+        self.add_vertical_path(1, GRID_ROWS // 2, 2)
+        self.add_horizontal_path(3, GRID_COLS - 1, GRID_ROWS // 2)
+    
+    def create_path_level_5(self):
+        self.path_points = []
+        self.path_grid = set()
         
-        for x in range(GRID_COLS // 3, 2 * GRID_COLS // 3):
-            self.grid[GRID_ROWS // 2][x] = 1
-            self.path_grid.add((x, GRID_ROWS // 2))
-            self.path_points.append((x * GRID_SIZE + GRID_SIZE // 2, (GRID_ROWS // 2) * GRID_SIZE + GRID_SIZE // 2))
+        mid_x = GRID_COLS // 2
+        mid_y = GRID_ROWS // 2
         
-        for y in range(GRID_ROWS // 2, GRID_ROWS - 3):
-            self.grid[y][2 * GRID_COLS // 3] = 1
-            self.path_grid.add((2 * GRID_COLS // 3, y))
-            self.path_points.append(((2 * GRID_COLS // 3) * GRID_SIZE + GRID_SIZE // 2, y * GRID_SIZE + GRID_SIZE // 2))
+        self.add_horizontal_path(0, mid_x - 1, GRID_ROWS - 2)
+        self.add_vertical_path(GRID_ROWS - 3, 2, mid_x - 1)
+        self.add_horizontal_path(mid_x, GRID_COLS - 2, 2)
+        self.add_vertical_path(3, mid_y, GRID_COLS - 2)
+        self.add_horizontal_path(GRID_COLS - 3, mid_x, mid_y)
+        self.add_vertical_path(mid_y + 1, GRID_ROWS - 3, mid_x)
+        self.add_horizontal_path(mid_x + 1, GRID_COLS - 1, GRID_ROWS - 3)
+    
+    def create_path_level_6(self):
+        self.path_points = []
+        self.path_grid = set()
         
-        for x in range(2 * GRID_COLS // 3, GRID_COLS):
-            self.grid[GRID_ROWS - 3][x] = 1
-            self.path_grid.add((x, GRID_ROWS - 3))
-            self.path_points.append((x * GRID_SIZE + GRID_SIZE // 2, (GRID_ROWS - 3) * GRID_SIZE + GRID_SIZE // 2))
+        self.add_horizontal_path(0, GRID_COLS // 5, 3)
+        self.add_vertical_path(4, GRID_ROWS - 4, GRID_COLS // 5)
+        self.add_horizontal_path(GRID_COLS // 5 + 1, 2 * GRID_COLS // 5, GRID_ROWS - 4)
+        self.add_vertical_path(GRID_ROWS - 5, 3, 2 * GRID_COLS // 5)
+        self.add_horizontal_path(2 * GRID_COLS // 5 + 1, 3 * GRID_COLS // 5, 3)
+        self.add_vertical_path(4, GRID_ROWS - 4, 3 * GRID_COLS // 5)
+        self.add_horizontal_path(3 * GRID_COLS // 5 + 1, 4 * GRID_COLS // 5, GRID_ROWS - 4)
+        self.add_vertical_path(GRID_ROWS - 5, 3, 4 * GRID_COLS // 5)
+        self.add_horizontal_path(4 * GRID_COLS // 5 + 1, GRID_COLS - 1, 3)
+    
+    def create_path_level_7(self):
+        self.path_points = []
+        self.path_grid = set()
+        
+        center_y = GRID_ROWS // 2
+        self.add_horizontal_path(0, GRID_COLS - 1, center_y)
+        
+        for i in range(1, 5):
+            x = i * (GRID_COLS // 5)
+            if i % 2 == 1:
+                self.add_vertical_path(center_y - 1, max(1, center_y - 3), x)
+                self.add_vertical_path(center_y + 1, min(GRID_ROWS - 2, center_y + 3), x)
+            else:
+                self.add_vertical_path(center_y + 1, min(GRID_ROWS - 2, center_y + 3), x)
+                self.add_vertical_path(center_y - 1, max(1, center_y - 3), x)
+    
+    def create_path_level_8(self):
+        self.path_points = []
+        self.path_grid = set()
+        
+        self.add_vertical_path(0, GRID_ROWS // 2, 1)
+        self.add_horizontal_path(2, GRID_COLS // 3, GRID_ROWS // 2)
+        self.add_vertical_path(GRID_ROWS // 2 - 1, 1, GRID_COLS // 3)
+        self.add_horizontal_path(GRID_COLS // 3 + 1, 2 * GRID_COLS // 3, 1)
+        self.add_vertical_path(2, GRID_ROWS - 2, 2 * GRID_COLS // 3)
+        self.add_horizontal_path(2 * GRID_COLS // 3 + 1, GRID_COLS - 2, GRID_ROWS - 2)
+        self.add_vertical_path(GRID_ROWS - 3, GRID_ROWS // 2, GRID_COLS - 2)
+        self.add_horizontal_path(GRID_COLS - 3, GRID_COLS // 2, GRID_ROWS // 2)
+        self.add_vertical_path(GRID_ROWS // 2 + 1, GRID_ROWS - 3, GRID_COLS // 2)
+        self.add_horizontal_path(GRID_COLS // 2 + 1, GRID_COLS - 1, GRID_ROWS - 3)
+    
+    def create_path_level_9(self):
+        self.path_points = []
+        self.path_grid = set()
+        
+        for i in range(5):
+            y = i * 3 + 1
+            if i % 2 == 0:
+                self.add_horizontal_path(1, GRID_COLS - 2, y)
+                if i < 4:
+                    self.add_vertical_path(y + 1, y + 3, GRID_COLS - 2)
+            else:
+                self.add_horizontal_path(GRID_COLS - 2, 1, y)
+                if i < 4:
+                    self.add_vertical_path(y + 1, y + 3, 1)
+        
+        self.add_horizontal_path(1, GRID_COLS - 1, GRID_ROWS - 2)
+    
+    def create_path_level_10(self):
+        self.path_points = []
+        self.path_grid = set()
+        
+        center_x = GRID_COLS // 2
+        center_y = GRID_ROWS // 2
+        
+        self.add_horizontal_path(0, center_x - 2, 1)
+        self.add_vertical_path(2, center_y - 2, center_x - 2)
+        self.add_horizontal_path(center_x - 1, center_x + 1, center_y - 2)
+        self.add_vertical_path(center_y - 1, center_y + 1, center_x + 1)
+        self.add_horizontal_path(center_x, center_x - 1, center_y + 1)
+        self.add_vertical_path(center_y, 1, center_x - 1)
+        self.add_horizontal_path(center_x, GRID_COLS - 3, 1)
+        self.add_vertical_path(2, center_y + 2, GRID_COLS - 3)
+        self.add_horizontal_path(GRID_COLS - 4, center_x + 2, center_y + 2)
+        self.add_vertical_path(center_y + 3, GRID_ROWS - 3, center_x + 2)
+        self.add_horizontal_path(center_x + 1, GRID_COLS - 1, GRID_ROWS - 3)
     
     def can_place_tower(self, grid_x, grid_y):
         if grid_x < 0 or grid_x >= GRID_COLS or grid_y < 0 or grid_y >= GRID_ROWS:
@@ -174,25 +262,53 @@ class GameMap:
                 return True
         return False
     
+    def get_decoration_at(self, grid_x, grid_y):
+        for dec in self.decorations:
+            if dec["grid_x"] == grid_x and dec["grid_y"] == grid_y:
+                return dec
+        return None
+    
+    def attack_decoration(self, grid_x, grid_y, damage=10):
+        dec = self.get_decoration_at(grid_x, grid_y)
+        if dec and dec.get("attackable", False) and dec.get("health", 0) > 0:
+            dec["health"] -= damage
+            if dec["health"] <= 0:
+                dec["health"] = 0
+                dec["destroyed"] = True
+                return dec.get("gold_reward", 0)
+            return 0
+        return 0
+    
     def generate_decorations(self):
-        random.seed(42)
+        random.seed(self.current_level * 100)
         self.decorations = []
         
         for y in range(GRID_ROWS):
             for x in range(GRID_COLS):
                 if (x, y) not in self.path_grid:
-                    if random.random() < 0.08:
+                    if random.random() < 0.10:
                         dec_type = random.choice(["tree", "bush", "rock", "flower"])
+                        config = DECORATION_CONFIG.get(dec_type, {})
+                        health = config.get("health", 0)
+                        max_health = health
+                        gold_reward = config.get("gold_reward", 0)
+                        attackable = config.get("attackable", False)
+                        
                         self.decorations.append({
                             "grid_x": x,
                             "grid_y": y,
                             "type": dec_type,
                             "size": random.randint(20, 35),
-                            "variation": random.randint(0, 2)
+                            "variation": random.randint(0, 2),
+                            "health": health,
+                            "max_health": max_health,
+                            "gold_reward": gold_reward,
+                            "attackable": attackable,
+                            "destroyed": False
                         })
     
     def generate_streams(self):
-        random.seed(42)
+        random.seed(self.current_level * 50)
         self.streams = []
         
         stream_count = random.randint(1, 3)
@@ -228,7 +344,7 @@ class GameMap:
                     "width": random.randint(25, 35)
                 })
     
-    def draw_tree(self, screen, x, y, size, variation):
+    def draw_tree(self, screen, x, y, size, variation, dec=None):
         cx = x + GRID_SIZE // 2
         cy = y + GRID_SIZE // 2
         
@@ -268,7 +384,7 @@ class GameMap:
             pygame.draw.circle(screen, TREE_CANOPY_GREEN, (cx + 6, canopy_y), int(small_radius))
             pygame.draw.circle(screen, TREE_CANOPY_GREEN_LIGHT, (cx, canopy_y - 5), int(small_radius))
     
-    def draw_bush(self, screen, x, y, size, variation):
+    def draw_bush(self, screen, x, y, size, variation, dec=None):
         cx = x + GRID_SIZE // 2
         cy = y + GRID_SIZE // 2
         
@@ -283,7 +399,7 @@ class GameMap:
         if variation == 0:
             pygame.draw.circle(screen, (100, 180, 100), (cx - 4, cy + 2), radius // 3)
     
-    def draw_rock(self, screen, x, y, size, variation):
+    def draw_rock(self, screen, x, y, size, variation, dec=None):
         cx = x + GRID_SIZE // 2
         cy = y + GRID_SIZE // 2
         ellipse_w = size
@@ -312,7 +428,7 @@ class GameMap:
         pygame.draw.circle(screen, (180, 180, 190), 
                          (cx - size // 6, cy - size // 6), 2)
     
-    def draw_flower(self, screen, x, y, size, variation):
+    def draw_flower(self, screen, x, y, size, variation, dec=None):
         cx = x + GRID_SIZE // 2
         cy = y + GRID_SIZE // 2
         
@@ -343,6 +459,39 @@ class GameMap:
         
         pygame.draw.circle(screen, center_color, (cx, cy - 5), petal_radius // 2)
     
+    def draw_decoration_health_bar(self, screen, dec):
+        if not dec.get("attackable", False) or dec.get("destroyed", False):
+            return
+        
+        max_health = dec.get("max_health", 1)
+        current_health = dec.get("health", max_health)
+        
+        if current_health >= max_health:
+            return
+        
+        x = dec["grid_x"] * GRID_SIZE
+        y = dec["grid_y"] * GRID_SIZE
+        
+        bar_width = GRID_SIZE - 10
+        bar_height = 6
+        bar_x = x + 5
+        bar_y = y - 8
+        
+        pygame.draw.rect(screen, DARK_GRAY, (bar_x, bar_y, bar_width, bar_height))
+        
+        health_ratio = current_health / max_health
+        fill_width = int(bar_width * health_ratio)
+        
+        if health_ratio > 0.5:
+            color = GREEN
+        elif health_ratio > 0.25:
+            color = YELLOW
+        else:
+            color = RED
+        
+        pygame.draw.rect(screen, color, (bar_x, bar_y, fill_width, bar_height))
+        pygame.draw.rect(screen, WHITE, (bar_x, bar_y, bar_width, bar_height), 1)
+    
     def draw_stream(self, screen, stream):
         cells = stream["cells"]
         
@@ -365,6 +514,9 @@ class GameMap:
             screen.blit(highlight2, (x + 22, y + 25))
     
     def draw_decoration(self, screen, dec):
+        if dec.get("destroyed", False):
+            return
+        
         x = dec["grid_x"] * GRID_SIZE
         y = dec["grid_y"] * GRID_SIZE
         dec_type = dec["type"]
@@ -372,13 +524,15 @@ class GameMap:
         variation = dec["variation"]
         
         if dec_type == "tree":
-            self.draw_tree(screen, x, y, size, variation)
+            self.draw_tree(screen, x, y, size, variation, dec)
         elif dec_type == "bush":
-            self.draw_bush(screen, x, y, size, variation)
+            self.draw_bush(screen, x, y, size, variation, dec)
         elif dec_type == "rock":
-            self.draw_rock(screen, x, y, size, variation)
+            self.draw_rock(screen, x, y, size, variation, dec)
         elif dec_type == "flower":
-            self.draw_flower(screen, x, y, size, variation)
+            self.draw_flower(screen, x, y, size, variation, dec)
+        
+        self.draw_decoration_health_bar(screen, dec)
     
     def is_path(self, grid_x, grid_y):
         return (grid_x, grid_y) in self.path_grid
@@ -392,7 +546,7 @@ class GameMap:
         return self.path_points
     
     def draw(self, screen):
-        random.seed(42)
+        random.seed(self.current_level * 42)
         
         for y in range(GRID_ROWS):
             for x in range(GRID_COLS):

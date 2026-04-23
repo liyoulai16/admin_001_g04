@@ -59,9 +59,9 @@ class TowerDefenseGame:
         self.enemies_to_spawn = []
         self.paused = False
         
-        # 地图选择
+        # 地图选择 - 仅保留经典模式
         self.current_map_index = 0
-        self.available_maps = ["经典路径", "S型路径", "Z型路径"]
+        self.available_maps = ["经典模式"]
         
         # 关卡进度
         self.highest_unlocked_level = 1
@@ -228,7 +228,7 @@ class TowerDefenseGame:
         self.current_level = 1
         self.level_completed = False
         self.game_speed = DEFAULT_SPEED
-        self.game_map.load_map(self.current_map_index)
+        self.game_map.load_map(self.current_level)
         self.enemy_spawner = EnemySpawner(self.game_map)
         self.tower_manager = TowerManager(self.game_map)
         self.skill_manager = SkillManager()
@@ -239,9 +239,22 @@ class TowerDefenseGame:
         self.wave_in_progress = False
         self.enemies_to_spawn = []
         self.paused = False
+        self.completed_level = 0
+        self.completed_stars = 0
+        self.completed_gold_bonus = 0
     
     def get_max_waves_for_level(self):
         return LEVELS[self.current_level]["waves"]
+    
+    def calculate_stars(self, remaining_lives, max_lives=STARTING_LIVES):
+        life_ratio = remaining_lives / max_lives
+        if life_ratio >= STAR_RATINGS[3]:
+            return 3
+        elif life_ratio >= STAR_RATINGS[2]:
+            return 2
+        elif life_ratio >= STAR_RATINGS[1]:
+            return 1
+        return 0
     
     def start_next_level(self):
         self.current_level += 1
@@ -250,11 +263,25 @@ class TowerDefenseGame:
         
         self.wave = STARTING_WAVE
         self.level_completed = False
-        self.gold += LEVELS[self.current_level - 1]["gold_bonus"]
+        self.game_map.load_map(self.current_level)
         self.enemy_spawner = EnemySpawner(self.game_map)
+        self.tower_manager = TowerManager(self.game_map)
+        self.trap_manager = TrapManager(self.game_map)
         self.wave_in_progress = False
         self.enemies_to_spawn = []
         return True
+    
+    def complete_level(self):
+        self.completed_level = self.current_level
+        self.completed_stars = self.calculate_stars(self.lives)
+        self.completed_gold_bonus = LEVELS[self.current_level]["gold_bonus"]
+        
+        if self.current_level < MAX_LEVELS:
+            self.highest_unlocked_level = max(self.highest_unlocked_level, self.current_level + 1)
+            self.save_progress()
+        
+        self.gold += self.completed_gold_bonus
+        self.game_state = LEVEL_COMPLETE
     
     def toggle_game_speed(self):
         if self.game_speed == GAME_SPEEDS["normal"]:
@@ -330,17 +357,7 @@ class TowerDefenseGame:
                 # 检查是否完成当前关卡
                 max_waves = self.get_max_waves_for_level()
                 if self.wave > max_waves:
-                    # 解锁下一关
-                    if self.current_level < MAX_LEVELS:
-                        self.highest_unlocked_level = max(self.highest_unlocked_level, self.current_level + 1)
-                        self.save_progress()
-                    
-                    # 尝试进入下一关
-                    if self.start_next_level():
-                        self.level_completed = True
-                    else:
-                        # 所有关卡完成，游戏胜利
-                        self.game_state = VICTORY
+                    self.complete_level()
         
         # 更新敌人（应用游戏速度）
         for enemy in self.enemy_spawner.enemies[:]:
@@ -411,10 +428,6 @@ class TowerDefenseGame:
                 else:
                     pygame.draw.rect(self.screen, RED, rect, 2)
         
-        # 绘制关卡完成提示
-        if self.level_completed:
-            self.draw_level_complete()
-        
         pygame.display.flip()
     
     def draw_level_complete(self):
@@ -422,26 +435,75 @@ class TowerDefenseGame:
         overlay.fill((0, 0, 0, 180))
         self.screen.blit(overlay, (0, 0))
         
-        title_text = self.font.render(f"第 {self.current_level - 1} 关完成！", True, GREEN)
-        title_rect = title_text.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 - 80))
+        title_text = self.font.render(f"第 {self.completed_level} 关完成！", True, GOLD)
+        title_rect = title_text.get_rect(center=(SCREEN_WIDTH // 2, 150))
         self.screen.blit(title_text, title_rect)
         
-        bonus_text = self.small_font.render(f"获得奖励金币: +{LEVELS[self.current_level - 1]['gold_bonus']}", True, YELLOW)
-        bonus_rect = bonus_text.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 - 20))
+        star_y = 250
+        star_size = 60
+        
+        for i in range(3):
+            star_x = SCREEN_WIDTH // 2 - 100 + i * 100
+            
+            if i < self.completed_stars:
+                pygame.draw.polygon(self.screen, GOLD, [
+                    (star_x, star_y - star_size // 2),
+                    (star_x + star_size // 4, star_y),
+                    (star_x, star_y + star_size // 2),
+                    (star_x - star_size // 4, star_y)
+                ])
+                pygame.draw.polygon(self.screen, (200, 150, 0), [
+                    (star_x, star_y - star_size // 2 + 5),
+                    (star_x + star_size // 6, star_y),
+                    (star_x, star_y + star_size // 2 - 5),
+                    (star_x - star_size // 6, star_y)
+                ])
+            else:
+                pygame.draw.polygon(self.screen, GRAY, [
+                    (star_x, star_y - star_size // 2),
+                    (star_x + star_size // 4, star_y),
+                    (star_x, star_y + star_size // 2),
+                    (star_x - star_size // 4, star_y)
+                ], 3)
+        
+        stars_text = self.small_font.render(f"获得 {self.completed_stars} 星评价", True, WHITE)
+        stars_rect = stars_text.get_rect(center=(SCREEN_WIDTH // 2, 350))
+        self.screen.blit(stars_text, stars_rect)
+        
+        bonus_text = self.small_font.render(f"获得奖励金币: +{self.completed_gold_bonus}", True, YELLOW)
+        bonus_rect = bonus_text.get_rect(center=(SCREEN_WIDTH // 2, 400))
         self.screen.blit(bonus_text, bonus_rect)
         
-        next_text = self.small_font.render(f"准备进入第 {self.current_level} 关", True, WHITE)
-        next_rect = next_text.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 + 20))
-        self.screen.blit(next_text, next_rect)
+        lives_text = self.small_font.render(f"剩余生命: {self.lives}/{STARTING_LIVES}", True, WHITE)
+        lives_rect = lives_text.get_rect(center=(SCREEN_WIDTH // 2, 450))
+        self.screen.blit(lives_text, lives_rect)
         
-        continue_rect = pygame.Rect(SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT // 2 + 80, 200, 60)
-        pygame.draw.rect(self.screen, GREEN, continue_rect)
-        pygame.draw.rect(self.screen, WHITE, continue_rect, 2)
-        continue_text = self.font.render("继续", True, WHITE)
-        continue_text_rect = continue_text.get_rect(center=continue_rect.center)
-        self.screen.blit(continue_text, continue_text_rect)
+        confirm_rect = pygame.Rect(SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT - 150, 200, 60)
+        pygame.draw.rect(self.screen, BLUE, confirm_rect, border_radius=10)
+        pygame.draw.rect(self.screen, WHITE, confirm_rect, 2, border_radius=10)
+        confirm_text = self.font.render("确认", True, WHITE)
+        confirm_text_rect = confirm_text.get_rect(center=confirm_rect.center)
+        self.screen.blit(confirm_text, confirm_text_rect)
         
-        self.continue_button = continue_rect
+        self.level_complete_confirm_button = confirm_rect
+        
+        if self.completed_level < MAX_LEVELS:
+            next_rect = pygame.Rect(SCREEN_WIDTH // 2 - 220, SCREEN_HEIGHT - 150, 200, 60)
+            pygame.draw.rect(self.screen, GREEN, next_rect, border_radius=10)
+            pygame.draw.rect(self.screen, WHITE, next_rect, 2, border_radius=10)
+            next_text = self.font.render("下一关", True, WHITE)
+            next_text_rect = next_text.get_rect(center=next_rect.center)
+            self.screen.blit(next_text, next_text_rect)
+            self.level_complete_next_button = next_rect
+            
+            confirm_rect.x = SCREEN_WIDTH // 2 + 20
+            pygame.draw.rect(self.screen, BLUE, confirm_rect, border_radius=10)
+            pygame.draw.rect(self.screen, WHITE, confirm_rect, 2, border_radius=10)
+            self.screen.blit(confirm_text, confirm_text_rect)
+        else:
+            self.level_complete_next_button = None
+        
+        pygame.display.flip()
     
     def draw_decorative_background(self):
         for y in range(SCREEN_HEIGHT):
@@ -785,14 +847,8 @@ class TowerDefenseGame:
                 pygame.draw.rect(self.screen, WHITE, btn_rect, 1, border_radius=10)
                 
                 level_text = self.font.render(str(level_num), True, WHITE)
-                level_text_rect = level_text.get_rect(center=(btn_x + btn_width // 2, btn_y + btn_height // 3))
+                level_text_rect = level_text.get_rect(center=(btn_x + btn_width // 2, btn_y + btn_height // 2))
                 self.screen.blit(level_text, level_text_rect)
-                
-                name_text = self.tiny_font if hasattr(self, 'tiny_font') else self.small_font
-                level_name = LEVELS[level_num]["name"]
-                name_text = self.small_font.render(level_name.split(" - ")[-1] if " - " in level_name else level_name, True, WHITE)
-                name_text_rect = name_text.get_rect(center=(btn_x + btn_width // 2, btn_y + btn_height * 2 // 3))
-                self.screen.blit(name_text, name_text_rect)
             else:
                 pygame.draw.rect(self.screen, DARK_GRAY, btn_rect, border_radius=10)
                 pygame.draw.rect(self.screen, GRAY, btn_rect, 2, border_radius=10)
@@ -823,6 +879,7 @@ class TowerDefenseGame:
                     self.current_level = btn["level"]
                     self.reset_game()
                     self.current_level = btn["level"]
+                    self.game_map.load_map(self.current_level)
                     self.game_state = PLAYING
                     return
     
@@ -846,13 +903,6 @@ class TowerDefenseGame:
             return
     
     def handle_playing_click(self, pos):
-        # 检查关卡完成界面的继续按钮
-        if self.level_completed:
-            if hasattr(self, 'continue_button') and self.continue_button.collidepoint(pos):
-                self.level_completed = False
-            return
-        
-        # 检查升级/出售按钮（这些按钮在右上角的塔信息面板中）
         if self.selected_tower:
             if hasattr(self.ui, 'upgrade_button') and self.ui.upgrade_button and self.ui.upgrade_button.collidepoint(pos):
                 upgrade_cost = self.selected_tower.get_upgrade_cost()
@@ -866,14 +916,23 @@ class TowerDefenseGame:
                 self.selected_tower = None
                 return
         
-        # 检查UI区域的点击（底部区域）
         if pos[1] >= SCREEN_HEIGHT - UI_HEIGHT:
             self.ui.handle_click(pos)
             return
         
-        # 检查已有塔的点击
         grid_x = pos[0] // GRID_SIZE
         grid_y = pos[1] // GRID_SIZE
+        
+        dec = self.game_map.get_decoration_at(grid_x, grid_y)
+        if dec and dec.get("attackable", False) and not dec.get("destroyed", False):
+            gold_earned = self.game_map.attack_decoration(grid_x, grid_y, damage=10)
+            if gold_earned > 0:
+                self.gold += gold_earned
+                self.score += gold_earned
+            self.selected_tower = None
+            self.selected_tower_type = None
+            self.selected_trap_type = None
+            return
         
         clicked_tower = self.tower_manager.get_tower_at(grid_x, grid_y)
         if clicked_tower:
@@ -882,7 +941,6 @@ class TowerDefenseGame:
             self.selected_trap_type = None
             return
         
-        # 放置塔
         if self.selected_tower_type:
             if self.tower_manager.place_tower(grid_x, grid_y, self.selected_tower_type, self.gold):
                 tower_config = TOWER_TYPES[self.selected_tower_type]
@@ -890,7 +948,6 @@ class TowerDefenseGame:
                 self.selected_tower_type = None
             return
         
-        # 放置陷阱
         if self.selected_trap_type:
             if self.trap_manager.place_trap(grid_x, grid_y, self.selected_trap_type, self.gold):
                 trap_config = TRAP_TYPES[self.selected_trap_type]
@@ -898,10 +955,22 @@ class TowerDefenseGame:
                 self.selected_trap_type = None
             return
         
-        # 清除选中
         self.selected_tower = None
         self.selected_tower_type = None
         self.selected_trap_type = None
+    
+    def handle_level_complete_click(self, pos):
+        if hasattr(self, 'level_complete_next_button') and self.level_complete_next_button:
+            if self.level_complete_next_button.collidepoint(pos):
+                if self.start_next_level():
+                    self.lives = STARTING_LIVES
+                    self.game_state = PLAYING
+                return
+        
+        if hasattr(self, 'level_complete_confirm_button') and self.level_complete_confirm_button:
+            if self.level_complete_confirm_button.collidepoint(pos):
+                self.game_state = LEVEL_SELECT
+                return
     
     def run(self):
         while True:
@@ -916,6 +985,8 @@ class TowerDefenseGame:
                         self.handle_level_select_click(event.pos)
                     elif self.game_state == PLAYING:
                         self.handle_playing_click(event.pos)
+                    elif self.game_state == LEVEL_COMPLETE:
+                        self.handle_level_complete_click(event.pos)
                     elif self.game_state in [GAME_OVER, VICTORY]:
                         self.handle_game_over_click(event.pos)
                 elif event.type == pygame.KEYDOWN:
@@ -941,6 +1012,8 @@ class TowerDefenseGame:
             elif self.game_state == PLAYING:
                 self.update()
                 self.draw()
+            elif self.game_state == LEVEL_COMPLETE:
+                self.draw_level_complete()
             elif self.game_state == GAME_OVER:
                 self.draw_game_over()
             elif self.game_state == VICTORY:

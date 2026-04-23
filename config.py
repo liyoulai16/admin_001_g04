@@ -81,6 +81,7 @@ PAUSED = 2
 GAME_OVER = 3
 VICTORY = 4
 LEVEL_SELECT = 5
+LEVEL_COMPLETE = 6
 
 # 元素类型
 ELEMENT_FIRE = "fire"
@@ -124,67 +125,64 @@ ENEMY_SPAWN_INTERVAL = 1000
 # 关卡配置
 LEVELS = {
     1: {
-        "name": "第一关 - 新手村",
         "waves": 5,
         "gold_bonus": 100,
         "unlocked_towers": ["arrow"]
     },
     2: {
-        "name": "第二关 - 森林小径",
         "waves": 8,
         "gold_bonus": 150,
         "unlocked_towers": ["arrow", "fire", "water"]
     },
     3: {
-        "name": "第三关 - 山谷要塞",
         "waves": 10,
         "gold_bonus": 200,
         "unlocked_towers": ["arrow", "fire", "water", "earth", "air"]
     },
     4: {
-        "name": "第四关 - 冰霜峡谷",
         "waves": 12,
         "gold_bonus": 250,
         "unlocked_towers": ["arrow", "fire", "water", "earth", "air", "ice"]
     },
     5: {
-        "name": "第五关 - 毒沼密林",
         "waves": 15,
         "gold_bonus": 300,
         "unlocked_towers": ["arrow", "fire", "water", "earth", "air", "ice", "poison"]
     },
     6: {
-        "name": "第六关 - 熔岩火山",
         "waves": 18,
         "gold_bonus": 350,
         "unlocked_towers": ["arrow", "fire", "water", "earth", "air", "ice", "poison", "sun"]
     },
     7: {
-        "name": "第七关 - 机械堡垒",
         "waves": 20,
         "gold_bonus": 400,
         "unlocked_towers": ["arrow", "fire", "water", "earth", "air", "ice", "poison", "sun", "cannon", "multi"]
     },
     8: {
-        "name": "第八关 - 水晶圣殿",
         "waves": 22,
         "gold_bonus": 450,
         "unlocked_towers": ["arrow", "fire", "water", "earth", "air", "ice", "poison", "sun", "cannon", "multi", "crystal"]
     },
     9: {
-        "name": "第九关 - 能量核心",
         "waves": 25,
         "gold_bonus": 500,
         "unlocked_towers": ["arrow", "fire", "water", "earth", "air", "ice", "poison", "sun", "cannon", "multi", "crystal", "laser"]
     },
     10: {
-        "name": "第十关 - 终极挑战",
         "waves": 30,
         "gold_bonus": 1000,
         "unlocked_towers": ["arrow", "fire", "water", "earth", "air", "ice", "poison", "sun", "cannon", "multi", "crystal", "laser"]
     }
 }
 MAX_LEVELS = 10
+
+# 星级评价配置
+STAR_RATINGS = {
+    3: 0.8,  # 剩余血量>=80% 得3星
+    2: 0.5,  # 剩余血量>=50% 得2星
+    1: 0.2   # 剩余血量>=20% 得1星
+}
 
 # 游戏速度配置
 GAME_SPEEDS = {
@@ -506,5 +504,33 @@ TRAP_TYPES = {
         "slow_amount": 0.3,
         "duration": 10000,
         "color": PURPLE
+    }
+}
+
+# 装饰物配置（可攻击）
+DECORATION_CONFIG = {
+    "tree": {
+        "name": "树木",
+        "health": 50,
+        "gold_reward": 20,
+        "attackable": True
+    },
+    "rock": {
+        "name": "石头",
+        "health": 80,
+        "gold_reward": 30,
+        "attackable": True
+    },
+    "bush": {
+        "name": "灌木",
+        "health": 0,
+        "gold_reward": 0,
+        "attackable": False
+    },
+    "flower": {
+        "name": "花朵",
+        "health": 0,
+        "gold_reward": 0,
+        "attackable": False
     }
 }
