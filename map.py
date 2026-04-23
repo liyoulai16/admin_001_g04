@@ -87,6 +87,46 @@ class GameMap:
             self.create_path_level_9()
         elif level == 10:
             self.create_path_level_10()
+        elif level == 11:
+            self.create_path_level_11()
+        elif level == 12:
+            self.create_path_level_12()
+        elif level == 13:
+            self.create_path_level_13()
+        elif level == 14:
+            self.create_path_level_14()
+        elif level == 15:
+            self.create_path_level_15()
+        elif level == 16:
+            self.create_path_level_16()
+        elif level == 17:
+            self.create_path_level_17()
+        elif level == 18:
+            self.create_path_level_18()
+        elif level == 19:
+            self.create_path_level_19()
+        elif level == 20:
+            self.create_path_level_20()
+        elif level == 21:
+            self.create_path_level_21()
+        elif level == 22:
+            self.create_path_level_22()
+        elif level == 23:
+            self.create_path_level_23()
+        elif level == 24:
+            self.create_path_level_24()
+        elif level == 25:
+            self.create_path_level_25()
+        elif level == 26:
+            self.create_path_level_26()
+        elif level == 27:
+            self.create_path_level_27()
+        elif level == 28:
+            self.create_path_level_28()
+        elif level == 29:
+            self.create_path_level_29()
+        elif level == 30:
+            self.create_path_level_30()
         else:
             self.create_path_level_1()
         
@@ -244,6 +284,267 @@ class GameMap:
         self.add_horizontal_path(GRID_COLS - 4, center_x + 2, center_y + 2)
         self.add_vertical_path(center_y + 3, GRID_ROWS - 3, center_x + 2)
         self.add_horizontal_path(center_x + 1, GRID_COLS - 1, GRID_ROWS - 3)
+    
+    def create_path_level_11(self):
+        self.path_points = []
+        self.path_grid = set()
+        
+        mid_x = GRID_COLS // 2
+        self.add_horizontal_path(0, mid_x, 2)
+        self.add_vertical_path(3, GRID_ROWS - 4, mid_x)
+        self.add_horizontal_path(mid_x + 1, GRID_COLS - 1, GRID_ROWS - 4)
+    
+    def create_path_level_12(self):
+        self.path_points = []
+        self.path_grid = set()
+        
+        self.add_horizontal_path(0, GRID_COLS - 3, 1)
+        self.add_vertical_path(2, GRID_ROWS // 2, GRID_COLS - 3)
+        self.add_horizontal_path(GRID_COLS - 4, 2, GRID_ROWS // 2)
+        self.add_vertical_path(GRID_ROWS // 2 + 1, GRID_ROWS - 3, 2)
+        self.add_horizontal_path(3, GRID_COLS - 1, GRID_ROWS - 3)
+    
+    def create_path_level_13(self):
+        self.path_points = []
+        self.path_grid = set()
+        
+        self.add_vertical_path(0, GRID_ROWS - 2, 1)
+        self.add_horizontal_path(2, GRID_COLS // 2, GRID_ROWS - 2)
+        self.add_vertical_path(GRID_ROWS - 3, 2, GRID_COLS // 2)
+        self.add_horizontal_path(GRID_COLS // 2 + 1, GRID_COLS - 2, 2)
+        self.add_vertical_path(3, GRID_ROWS - 2, GRID_COLS - 2)
+        self.add_horizontal_path(GRID_COLS - 3, GRID_COLS - 1, GRID_ROWS - 2)
+    
+    def create_path_level_14(self):
+        self.path_points = []
+        self.path_grid = set()
+        
+        self.add_horizontal_path(0, GRID_COLS // 4, 3)
+        self.add_vertical_path(4, GRID_ROWS - 5, GRID_COLS // 4)
+        self.add_horizontal_path(GRID_COLS // 4 + 1, 3 * GRID_COLS // 4, GRID_ROWS - 5)
+        self.add_vertical_path(GRID_ROWS - 6, 3, 3 * GRID_COLS // 4)
+        self.add_horizontal_path(3 * GRID_COLS // 4 + 1, GRID_COLS - 1, 3)
+    
+    def create_path_level_15(self):
+        self.path_points = []
+        self.path_grid = set()
+        
+        center_y = GRID_ROWS // 2
+        self.add_horizontal_path(0, GRID_COLS - 1, center_y)
+        
+        for i in range(1, 6):
+            x = i * (GRID_COLS // 6)
+            if i % 2 == 1:
+                self.add_vertical_path(center_y - 1, max(1, center_y - 4), x)
+            else:
+                self.add_vertical_path(center_y + 1, min(GRID_ROWS - 2, center_y + 4), x)
+    
+    def create_path_level_16(self):
+        self.path_points = []
+        self.path_grid = set()
+        
+        self.add_horizontal_path(0, GRID_COLS // 3, 1)
+        self.add_vertical_path(2, GRID_ROWS - 3, GRID_COLS // 3)
+        self.add_horizontal_path(GRID_COLS // 3 + 1, 2 * GRID_COLS // 3, GRID_ROWS - 3)
+        self.add_vertical_path(GRID_ROWS - 4, 1, 2 * GRID_COLS // 3)
+        self.add_horizontal_path(2 * GRID_COLS // 3 + 1, GRID_COLS - 1, 1)
+    
+    def create_path_level_17(self):
+        self.path_points = []
+        self.path_grid = set()
+        
+        mid_x = GRID_COLS // 2
+        mid_y = GRID_ROWS // 2
+        
+        self.add_vertical_path(0, mid_y, 2)
+        self.add_horizontal_path(3, mid_x - 1, mid_y)
+        self.add_vertical_path(mid_y - 1, 1, mid_x - 1)
+        self.add_horizontal_path(mid_x, mid_x + 1, 1)
+        self.add_vertical_path(2, mid_y, mid_x + 1)
+        self.add_horizontal_path(mid_x + 2, GRID_COLS - 3, mid_y)
+        self.add_vertical_path(mid_y + 1, GRID_ROWS - 3, GRID_COLS - 3)
+        self.add_horizontal_path(GRID_COLS - 4, GRID_COLS - 1, GRID_ROWS - 3)
+    
+    def create_path_level_18(self):
+        self.path_points = []
+        self.path_grid = set()
+        
+        for i in range(4):
+            y = i * 4 + 1
+            if i % 2 == 0:
+                self.add_horizontal_path(1, GRID_COLS - 2, y)
+                if i < 3:
+                    self.add_vertical_path(y + 1, y + 4, GRID_COLS - 2)
+            else:
+                self.add_horizontal_path(GRID_COLS - 2, 1, y)
+                if i < 3:
+                    self.add_vertical_path(y + 1, y + 4, 1)
+        
+        self.add_horizontal_path(1, GRID_COLS - 1, GRID_ROWS - 2)
+    
+    def create_path_level_19(self):
+        self.path_points = []
+        self.path_grid = set()
+        
+        center_x = GRID_COLS // 2
+        center_y = GRID_ROWS // 2
+        
+        self.add_horizontal_path(0, center_x - 3, 2)
+        self.add_vertical_path(3, center_y - 2, center_x - 3)
+        self.add_horizontal_path(center_x - 2, center_x + 2, center_y - 2)
+        self.add_vertical_path(center_y - 1, center_y + 2, center_x + 2)
+        self.add_horizontal_path(center_x + 1, center_x - 2, center_y + 2)
+        self.add_vertical_path(center_y + 1, GRID_ROWS - 4, center_x - 2)
+        self.add_horizontal_path(center_x - 1, GRID_COLS - 1, GRID_ROWS - 4)
+    
+    def create_path_level_20(self):
+        self.path_points = []
+        self.path_grid = set()
+        
+        self.add_horizontal_path(0, GRID_COLS - 1, 2)
+        self.add_vertical_path(3, GRID_ROWS - 5, GRID_COLS - 1)
+        self.add_horizontal_path(GRID_COLS - 2, 2, GRID_ROWS - 5)
+        self.add_vertical_path(GRID_ROWS - 6, 3, 2)
+        self.add_horizontal_path(3, GRID_COLS - 3, 3)
+        self.add_vertical_path(4, GRID_ROWS - 3, GRID_COLS - 3)
+        self.add_horizontal_path(GRID_COLS - 4, GRID_COLS - 1, GRID_ROWS - 3)
+    
+    def create_path_level_21(self):
+        self.path_points = []
+        self.path_grid = set()
+        
+        mid_x = GRID_COLS // 2
+        self.add_horizontal_path(0, mid_x - 2, 3)
+        self.add_vertical_path(4, GRID_ROWS // 2, mid_x - 2)
+        self.add_horizontal_path(mid_x - 1, mid_x + 1, GRID_ROWS // 2)
+        self.add_vertical_path(GRID_ROWS // 2 + 1, GRID_ROWS - 4, mid_x + 1)
+        self.add_horizontal_path(mid_x + 2, GRID_COLS - 1, GRID_ROWS - 4)
+    
+    def create_path_level_22(self):
+        self.path_points = []
+        self.path_grid = set()
+        
+        self.add_vertical_path(0, GRID_ROWS // 3, 1)
+        self.add_horizontal_path(2, GRID_COLS - 2, GRID_ROWS // 3)
+        self.add_vertical_path(GRID_ROWS // 3 + 1, 2 * GRID_ROWS // 3, GRID_COLS - 2)
+        self.add_horizontal_path(GRID_COLS - 3, 2, 2 * GRID_ROWS // 3)
+        self.add_vertical_path(2 * GRID_ROWS // 3 + 1, GRID_ROWS - 2, 2)
+        self.add_horizontal_path(3, GRID_COLS - 1, GRID_ROWS - 2)
+    
+    def create_path_level_23(self):
+        self.path_points = []
+        self.path_grid = set()
+        
+        self.add_horizontal_path(0, GRID_COLS // 5, 2)
+        self.add_vertical_path(3, GRID_ROWS - 3, GRID_COLS // 5)
+        self.add_horizontal_path(GRID_COLS // 5 + 1, 2 * GRID_COLS // 5, GRID_ROWS - 3)
+        self.add_vertical_path(GRID_ROWS - 4, 2, 2 * GRID_COLS // 5)
+        self.add_horizontal_path(2 * GRID_COLS // 5 + 1, 3 * GRID_COLS // 5, 2)
+        self.add_vertical_path(3, GRID_ROWS - 3, 3 * GRID_COLS // 5)
+        self.add_horizontal_path(3 * GRID_COLS // 5 + 1, 4 * GRID_COLS // 5, GRID_ROWS - 3)
+        self.add_vertical_path(GRID_ROWS - 4, 2, 4 * GRID_COLS // 5)
+        self.add_horizontal_path(4 * GRID_COLS // 5 + 1, GRID_COLS - 1, 2)
+    
+    def create_path_level_24(self):
+        self.path_points = []
+        self.path_grid = set()
+        
+        center_y = GRID_ROWS // 2
+        self.add_horizontal_path(0, GRID_COLS - 1, center_y)
+        
+        for i in range(1, 8):
+            x = i * (GRID_COLS // 8)
+            if i % 2 == 1:
+                self.add_vertical_path(center_y - 1, max(1, center_y - 2), x)
+            else:
+                self.add_vertical_path(center_y + 1, min(GRID_ROWS - 2, center_y + 2), x)
+    
+    def create_path_level_25(self):
+        self.path_points = []
+        self.path_grid = set()
+        
+        center_x = GRID_COLS // 2
+        center_y = GRID_ROWS // 2
+        
+        self.add_horizontal_path(0, center_x, 1)
+        self.add_vertical_path(2, center_y, center_x)
+        self.add_horizontal_path(center_x - 1, center_x + 1, center_y)
+        self.add_vertical_path(center_y + 1, GRID_ROWS - 3, center_x)
+        self.add_horizontal_path(center_x + 1, GRID_COLS - 1, GRID_ROWS - 3)
+    
+    def create_path_level_26(self):
+        self.path_points = []
+        self.path_grid = set()
+        
+        for i in range(6):
+            y = i * 2 + 1
+            if i % 2 == 0:
+                self.add_horizontal_path(1, GRID_COLS - 2, y)
+                if i < 5:
+                    self.add_vertical_path(y + 1, y + 2, GRID_COLS - 2)
+            else:
+                self.add_horizontal_path(GRID_COLS - 2, 1, y)
+                if i < 5:
+                    self.add_vertical_path(y + 1, y + 2, 1)
+        
+        self.add_horizontal_path(1, GRID_COLS - 1, GRID_ROWS - 2)
+    
+    def create_path_level_27(self):
+        self.path_points = []
+        self.path_grid = set()
+        
+        self.add_horizontal_path(0, GRID_COLS - 4, 2)
+        self.add_vertical_path(3, GRID_ROWS // 2, GRID_COLS - 4)
+        self.add_horizontal_path(GRID_COLS - 5, 3, GRID_ROWS // 2)
+        self.add_vertical_path(GRID_ROWS // 2 + 1, GRID_ROWS - 4, 3)
+        self.add_horizontal_path(4, GRID_COLS - 2, GRID_ROWS - 4)
+        self.add_vertical_path(GRID_ROWS - 5, 2, GRID_COLS - 2)
+        self.add_horizontal_path(GRID_COLS - 3, GRID_COLS - 1, 2)
+    
+    def create_path_level_28(self):
+        self.path_points = []
+        self.path_grid = set()
+        
+        mid_x = GRID_COLS // 2
+        mid_y = GRID_ROWS // 2
+        
+        self.add_vertical_path(0, mid_y - 2, 1)
+        self.add_horizontal_path(2, mid_x - 1, mid_y - 2)
+        self.add_vertical_path(mid_y - 1, mid_y + 1, mid_x - 1)
+        self.add_horizontal_path(mid_x, mid_x + 1, mid_y + 1)
+        self.add_vertical_path(mid_y, mid_y - 2, mid_x + 1)
+        self.add_horizontal_path(mid_x + 2, GRID_COLS - 3, mid_y - 2)
+        self.add_vertical_path(mid_y - 1, GRID_ROWS - 3, GRID_COLS - 3)
+        self.add_horizontal_path(GRID_COLS - 4, GRID_COLS - 1, GRID_ROWS - 3)
+    
+    def create_path_level_29(self):
+        self.path_points = []
+        self.path_grid = set()
+        
+        self.add_horizontal_path(0, GRID_COLS // 4, 1)
+        self.add_vertical_path(2, GRID_ROWS // 2, GRID_COLS // 4)
+        self.add_horizontal_path(GRID_COLS // 4 + 1, 2 * GRID_COLS // 4, GRID_ROWS // 2)
+        self.add_vertical_path(GRID_ROWS // 2 + 1, 1, 2 * GRID_COLS // 4)
+        self.add_horizontal_path(2 * GRID_COLS // 4 + 1, 3 * GRID_COLS // 4, 1)
+        self.add_vertical_path(2, GRID_ROWS - 3, 3 * GRID_COLS // 4)
+        self.add_horizontal_path(3 * GRID_COLS // 4 + 1, GRID_COLS - 1, GRID_ROWS - 3)
+    
+    def create_path_level_30(self):
+        self.path_points = []
+        self.path_grid = set()
+        
+        center_x = GRID_COLS // 2
+        center_y = GRID_ROWS // 2
+        
+        self.add_horizontal_path(0, center_x - 3, 2)
+        self.add_vertical_path(3, center_y - 3, center_x - 3)
+        self.add_horizontal_path(center_x - 2, center_x + 2, center_y - 3)
+        self.add_vertical_path(center_y - 2, center_y + 2, center_x + 2)
+        self.add_horizontal_path(center_x + 1, center_x - 2, center_y + 2)
+        self.add_vertical_path(center_y + 1, center_y - 3, center_x - 2)
+        self.add_horizontal_path(center_x - 1, center_x + 1, center_y - 3)
+        self.add_vertical_path(center_y - 2, GRID_ROWS - 4, center_x + 1)
+        self.add_horizontal_path(center_x + 2, GRID_COLS - 1, GRID_ROWS - 4)
     
     def can_place_tower(self, grid_x, grid_y):
         if grid_x < 0 or grid_x >= GRID_COLS or grid_y < 0 or grid_y >= GRID_ROWS:
