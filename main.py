@@ -22,6 +22,7 @@ class TowerDefenseGame:
         self.clock = pygame.time.Clock()
         self.font = get_chinese_font(36)
         self.small_font = get_chinese_font(24)
+        self.tiny_font = get_chinese_font(18)
         
         # 游戏状态
         self.game_state = MENU
@@ -29,6 +30,9 @@ class TowerDefenseGame:
         self.lives = STARTING_LIVES
         self.wave = STARTING_WAVE
         self.score = 0
+        
+        # 弹窗状态
+        self.show_instructions = False
         
         # 关卡系统
         self.current_level = 1
@@ -439,36 +443,132 @@ class TowerDefenseGame:
         
         self.continue_button = continue_rect
     
-    def draw_menu(self):
-        self.screen.fill(LIGHT_GRAY)
-        
-        # 绘制渐变背景
+    def draw_decorative_background(self):
         for y in range(SCREEN_HEIGHT):
-            color = (
-                int(180 + 20 * (y / SCREEN_HEIGHT)),
-                int(180 + 20 * (y / SCREEN_HEIGHT)),
-                int(200 + 20 * (y / SCREEN_HEIGHT))
-            )
-            pygame.draw.line(self.screen, color, (0, y), (SCREEN_WIDTH, y))
+            t = y / SCREEN_HEIGHT
+            r = int(100 + 80 * t)
+            g = int(150 + 60 * t)
+            b = int(180 + 40 * t)
+            pygame.draw.line(self.screen, (r, g, b), (0, y), (SCREEN_WIDTH, y))
         
-        # 标题背景
-        title_bg = pygame.Rect(SCREEN_WIDTH // 2 - 250, 50, 500, 80)
-        pygame.draw.rect(self.screen, (40, 40, 60), title_bg, border_radius=10)
-        pygame.draw.rect(self.screen, GOLD, title_bg, 3, border_radius=10)
+        import random
+        random.seed(42)
         
-        # 标题
+        for _ in range(15):
+            x = random.randint(0, SCREEN_WIDTH)
+            y = random.randint(0, SCREEN_HEIGHT)
+            size = random.randint(30, 80)
+            alpha = random.randint(20, 60)
+            self.draw_tree_decoration(x, y, size, alpha)
+        
+        for _ in range(8):
+            x = random.randint(0, SCREEN_WIDTH)
+            y = random.randint(0, SCREEN_HEIGHT)
+            width = random.randint(40, 100)
+            height = random.randint(20, 40)
+            self.draw_cloud_decoration(x, y, width, height)
+    
+    def draw_tree_decoration(self, x, y, size, alpha):
+        trunk_height = size // 3
+        trunk_width = size // 6
+        canopy_size = size
+        
+        trunk_rect = pygame.Rect(x - trunk_width // 2, y, trunk_width, trunk_height)
+        pygame.draw.rect(self.screen, (101 + alpha // 2, 67 + alpha // 2, 33 + alpha // 2), trunk_rect)
+        
+        canopy_points = [
+            (x, y - canopy_size),
+            (x - canopy_size // 2, y),
+            (x + canopy_size // 2, y)
+        ]
+        pygame.draw.polygon(self.screen, (34 + alpha, 139 + alpha // 2, 34 + alpha // 2), canopy_points)
+    
+    def draw_cloud_decoration(self, x, y, width, height):
+        cloud_color = (255, 255, 255, 80)
+        temp_surf = pygame.Surface((width, height), pygame.SRCALPHA)
+        pygame.draw.ellipse(temp_surf, cloud_color, (0, 0, width, height))
+        self.screen.blit(temp_surf, (x, y))
+    
+    def draw_menu(self):
+        self.draw_decorative_background()
+        
+        title_bg = pygame.Rect(SCREEN_WIDTH // 2 - 300, 40, 600, 100)
+        pygame.draw.rect(self.screen, (30, 30, 50, 200), title_bg, border_radius=15)
+        pygame.draw.rect(self.screen, GOLD, title_bg, 4, border_radius=15)
+        
         title_text = self.font.render(TITLE, True, GOLD)
         title_rect = title_text.get_rect(center=(SCREEN_WIDTH // 2, 90))
         self.screen.blit(title_text, title_rect)
         
-        # 游戏说明背景
-        info_bg = pygame.Rect(30, 150, 550, 220)
-        pygame.draw.rect(self.screen, (240, 240, 250), info_bg, border_radius=10)
-        pygame.draw.rect(self.screen, BLUE, info_bg, 2, border_radius=10)
+        subtitle_text = self.small_font.render("策略塔防 · 元素克制 · 关卡挑战", True, (200, 220, 255))
+        subtitle_rect = subtitle_text.get_rect(center=(SCREEN_WIDTH // 2, 130))
+        self.screen.blit(subtitle_text, subtitle_rect)
         
-        # 游戏说明
-        instruction_title = self.small_font.render("游戏说明:", True, BLUE)
-        self.screen.blit(instruction_title, (50, 160))
+        self.map_buttons = []
+        for i, map_name in enumerate(self.available_maps):
+            color = GREEN if i == self.current_map_index else (70, 70, 90)
+            btn_rect = pygame.Rect(SCREEN_WIDTH // 2 - 110, 180 + i * 65, 220, 55)
+            self.map_buttons.append(btn_rect)
+            pygame.draw.rect(self.screen, color, btn_rect, border_radius=10)
+            pygame.draw.rect(self.screen, WHITE, btn_rect, 2, border_radius=10)
+            btn_text = self.font.render(map_name, True, WHITE)
+            btn_text_rect = btn_text.get_rect(center=btn_rect.center)
+            self.screen.blit(btn_text, btn_text_rect)
+        
+        self.instructions_button = pygame.Rect(SCREEN_WIDTH // 2 - 110, 380, 220, 55)
+        pygame.draw.rect(self.screen, BLUE, self.instructions_button, border_radius=10)
+        pygame.draw.rect(self.screen, WHITE, self.instructions_button, 2, border_radius=10)
+        inst_btn_text = self.font.render("游戏说明", True, WHITE)
+        inst_btn_rect = inst_btn_text.get_rect(center=self.instructions_button.center)
+        self.screen.blit(inst_btn_text, inst_btn_rect)
+        
+        self.continue_button = None
+        if self.has_saved_game():
+            continue_rect = pygame.Rect(SCREEN_WIDTH // 2 - 220, SCREEN_HEIGHT - 150, 200, 60)
+            pygame.draw.rect(self.screen, CYAN, continue_rect, border_radius=10)
+            pygame.draw.rect(self.screen, WHITE, continue_rect, 2, border_radius=10)
+            continue_text = self.font.render("继续游戏", True, BLACK)
+            continue_text_rect = continue_text.get_rect(center=continue_rect.center)
+            self.screen.blit(continue_text, continue_text_rect)
+            self.continue_button = continue_rect
+            
+            start_rect = pygame.Rect(SCREEN_WIDTH // 2 + 20, SCREEN_HEIGHT - 150, 200, 60)
+        else:
+            start_rect = pygame.Rect(SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT - 150, 200, 60)
+        
+        pygame.draw.rect(self.screen, GREEN, start_rect, border_radius=10)
+        pygame.draw.rect(self.screen, WHITE, start_rect, 2, border_radius=10)
+        start_text = self.font.render("开始新游戏", True, WHITE)
+        start_text_rect = start_text.get_rect(center=start_rect.center)
+        self.screen.blit(start_text, start_text_rect)
+        self.start_button = start_rect
+        
+        tip_font = get_chinese_font(16)
+        tip_text = tip_font.render("提示: 游戏中按S键保存游戏进度", True, (200, 200, 220))
+        self.screen.blit(tip_text, (20, SCREEN_HEIGHT - 30))
+        
+        if self.show_instructions:
+            self.draw_instructions_popup()
+        
+        pygame.display.flip()
+    
+    def draw_instructions_popup(self):
+        overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 150))
+        self.screen.blit(overlay, (0, 0))
+        
+        popup_width = 600
+        popup_height = 400
+        popup_x = SCREEN_WIDTH // 2 - popup_width // 2
+        popup_y = SCREEN_HEIGHT // 2 - popup_height // 2
+        
+        popup_bg = pygame.Rect(popup_x, popup_y, popup_width, popup_height)
+        pygame.draw.rect(self.screen, (40, 40, 60), popup_bg, border_radius=15)
+        pygame.draw.rect(self.screen, GOLD, popup_bg, 3, border_radius=15)
+        
+        title_text = self.font.render("游戏说明", True, GOLD)
+        title_rect = title_text.get_rect(center=(SCREEN_WIDTH // 2, popup_y + 30))
+        self.screen.blit(title_text, title_rect)
         
         instructions = [
             "1. 点击底部防御塔图标，然后点击地图空地放置防御塔",
@@ -477,60 +577,24 @@ class TowerDefenseGame:
             "4. 点击已有防御塔可进行升级或出售",
             "5. 点击\"开始波次\"按钮开始敌人进攻",
             "6. 元素克制：火克土、水克火、土克风、风克水",
-            "7. 通关前一关解锁下一关，同时解锁更多防御塔"
+            "7. 通关前一关解锁下一关，同时解锁更多防御塔",
+            "8. 按空格键暂停/继续游戏，F键切换游戏速度"
         ]
         
         for i, instruction in enumerate(instructions):
-            inst_text = self.small_font.render(instruction, True, BLACK)
-            self.screen.blit(inst_text, (50, 190 + i * 28))
+            inst_text = self.tiny_font.render(instruction, True, WHITE)
+            self.screen.blit(inst_text, (popup_x + 30, popup_y + 70 + i * 32))
         
-        # 地图选择背景
-        map_bg = pygame.Rect(SCREEN_WIDTH - 280, 150, 250, 220)
-        pygame.draw.rect(self.screen, (240, 240, 250), map_bg, border_radius=10)
-        pygame.draw.rect(self.screen, GREEN, map_bg, 2, border_radius=10)
-        
-        # 地图选择
-        map_text = self.font.render("选择地图:", True, BLACK)
-        map_rect = map_text.get_rect(center=(SCREEN_WIDTH - 155, 175))
-        self.screen.blit(map_text, map_rect)
-        
-        self.map_buttons = []
-        for i, map_name in enumerate(self.available_maps):
-            color = GREEN if i == self.current_map_index else GRAY
-            btn_rect = pygame.Rect(SCREEN_WIDTH - 250, 210 + i * 60, 200, 50)
-            self.map_buttons.append(btn_rect)
-            pygame.draw.rect(self.screen, color, btn_rect, border_radius=8)
-            pygame.draw.rect(self.screen, WHITE, btn_rect, 2, border_radius=8)
-            btn_text = self.font.render(map_name, True, WHITE)
-            btn_text_rect = btn_text.get_rect(center=btn_rect.center)
-            self.screen.blit(btn_text, btn_text_rect)
-        
-        # 继续游戏按钮（如果有保存的游戏）
-        self.continue_button = None
-        if self.has_saved_game():
-            continue_rect = pygame.Rect(SCREEN_WIDTH // 2 - 220, SCREEN_HEIGHT - 180, 200, 60)
-            pygame.draw.rect(self.screen, CYAN, continue_rect, border_radius=10)
-            pygame.draw.rect(self.screen, WHITE, continue_rect, 2, border_radius=10)
-            continue_text = self.font.render("继续游戏", True, BLACK)
-            continue_text_rect = continue_text.get_rect(center=continue_rect.center)
-            self.screen.blit(continue_text, continue_text_rect)
-            self.continue_button = continue_rect
-        
-        # 开始按钮
-        start_rect = pygame.Rect(SCREEN_WIDTH // 2 + 20, SCREEN_HEIGHT - 180, 200, 60)
-        pygame.draw.rect(self.screen, BLUE, start_rect, border_radius=10)
-        pygame.draw.rect(self.screen, WHITE, start_rect, 2, border_radius=10)
-        start_text = self.font.render("开始新游戏", True, WHITE)
-        start_text_rect = start_text.get_rect(center=start_rect.center)
-        self.screen.blit(start_text, start_text_rect)
-        self.start_button = start_rect
-        
-        # 快捷提示
-        tip_font = get_chinese_font(16)
-        tip_text = tip_font.render("提示: 游戏中按S键保存游戏进度", True, (80, 80, 80))
-        self.screen.blit(tip_text, (20, SCREEN_HEIGHT - 30))
-        
-        pygame.display.flip()
+        self.close_instructions_button = pygame.Rect(
+            SCREEN_WIDTH // 2 - 80, 
+            popup_y + popup_height - 70, 
+            160, 45
+        )
+        pygame.draw.rect(self.screen, RED, self.close_instructions_button, border_radius=8)
+        pygame.draw.rect(self.screen, WHITE, self.close_instructions_button, 2, border_radius=8)
+        close_text = self.small_font.render("关闭", True, WHITE)
+        close_rect = close_text.get_rect(center=self.close_instructions_button.center)
+        self.screen.blit(close_text, close_rect)
     
     def draw_game_over(self):
         for y in range(SCREEN_HEIGHT):
@@ -633,6 +697,15 @@ class TowerDefenseGame:
         pygame.display.flip()
     
     def handle_menu_click(self, pos):
+        if self.show_instructions:
+            if hasattr(self, 'close_instructions_button') and self.close_instructions_button.collidepoint(pos):
+                self.show_instructions = False
+            return
+        
+        if hasattr(self, 'instructions_button') and self.instructions_button.collidepoint(pos):
+            self.show_instructions = True
+            return
+        
         if hasattr(self, 'continue_button') and self.continue_button and self.continue_button.collidepoint(pos):
             if self.load_game_state():
                 self.game_state = PLAYING
