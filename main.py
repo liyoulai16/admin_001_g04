@@ -3,6 +3,7 @@ import sys
 import random
 import json
 import os
+import math
 from config import *
 from map import GameMap
 from enemy import Enemy, EnemySpawner
