@@ -82,7 +82,7 @@ class GameMap:
             self.path_grid.add((x, 2))
             self.path_points.append((x * GRID_SIZE + GRID_SIZE // 2, 2 * GRID_SIZE + GRID_SIZE // 2))
         
-        for y in range(2, GRID_ROWS // 2 + 1):
+        for y in range(2, GRID_ROWS // 2):
             self.grid[y][GRID_COLS // 3] = 1
             self.path_grid.add((GRID_COLS // 3, y))
             self.path_points.append(((GRID_COLS // 3) * GRID_SIZE + GRID_SIZE // 2, y * GRID_SIZE + GRID_SIZE // 2))
@@ -92,7 +92,7 @@ class GameMap:
             self.path_grid.add((x, GRID_ROWS // 2))
             self.path_points.append((x * GRID_SIZE + GRID_SIZE // 2, (GRID_ROWS // 2) * GRID_SIZE + GRID_SIZE // 2))
         
-        for y in range(GRID_ROWS // 2, GRID_ROWS - 2):
+        for y in range(GRID_ROWS // 2, GRID_ROWS - 3):
             self.grid[y][2 * GRID_COLS // 3] = 1
             self.path_grid.add((2 * GRID_COLS // 3, y))
             self.path_points.append(((2 * GRID_COLS // 3) * GRID_SIZE + GRID_SIZE // 2, y * GRID_SIZE + GRID_SIZE // 2))
