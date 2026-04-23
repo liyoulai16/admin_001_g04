@@ -1,6 +1,8 @@
 import pygame
 import sys
 import random
+import json
+import os
 from config import *
 from map import GameMap
 from enemy import Enemy, EnemySpawner
@@ -8,6 +10,8 @@ from tower import Tower, TowerManager
 from ui import UI, get_chinese_font
 from skill import SkillManager
 from trap import TrapManager
+
+SAVE_FILE = "tower_defense_save.json"
 
 
 class TowerDefenseGame:
@@ -58,6 +62,159 @@ class TowerDefenseGame:
         # 关卡进度
         self.highest_unlocked_level = 1
         self.selected_level = 1
+        
+        # 加载保存的进度
+        self.load_progress()
+    
+    def save_progress(self):
+        save_data = {
+            "highest_unlocked_level": self.highest_unlocked_level,
+            "current_map_index": self.current_map_index
+        }
+        try:
+            with open(SAVE_FILE, 'w', encoding='utf-8') as f:
+                json.dump(save_data, f, ensure_ascii=False, indent=4)
+            return True
+        except Exception as e:
+            print(f"保存进度失败: {e}")
+            return False
+    
+    def load_progress(self):
+        if not os.path.exists(SAVE_FILE):
+            return False
+        try:
+            with open(SAVE_FILE, 'r', encoding='utf-8') as f:
+                save_data = json.load(f)
+                self.highest_unlocked_level = save_data.get("highest_unlocked_level", 1)
+                self.current_map_index = save_data.get("current_map_index", 0)
+            return True
+        except Exception as e:
+            print(f"加载进度失败: {e}")
+            return False
+    
+    def save_game_state(self):
+        towers_data = []
+        for tower in self.tower_manager.towers:
+            towers_data.append({
+                "grid_x": tower.grid_x,
+                "grid_y": tower.grid_y,
+                "tower_type": tower.tower_type,
+                "level": tower.level,
+                "damage": tower.damage,
+                "range": tower.range,
+                "upgrade_cost": tower.upgrade_cost
+            })
+        
+        traps_data = []
+        for trap in self.trap_manager.traps:
+            traps_data.append({
+                "grid_x": trap.grid_x,
+                "grid_y": trap.grid_y,
+                "trap_type": trap.trap_type,
+                "activated": trap.activated,
+                "end_time": trap.end_time
+            })
+        
+        save_data = {
+            "game_state": "playing",
+            "gold": self.gold,
+            "lives": self.lives,
+            "wave": self.wave,
+            "score": self.score,
+            "current_level": self.current_level,
+            "current_map_index": self.current_map_index,
+            "game_speed": self.game_speed,
+            "highest_unlocked_level": self.highest_unlocked_level,
+            "towers": towers_data,
+            "traps": traps_data,
+            "skill_cooldowns": self.skill_manager.cooldowns
+        }
+        
+        try:
+            with open(SAVE_FILE, 'w', encoding='utf-8') as f:
+                json.dump(save_data, f, ensure_ascii=False, indent=4)
+            return True
+        except Exception as e:
+            print(f"保存游戏状态失败: {e}")
+            return False
+    
+    def load_game_state(self):
+        if not os.path.exists(SAVE_FILE):
+            return False
+        
+        try:
+            with open(SAVE_FILE, 'r', encoding='utf-8') as f:
+                save_data = json.load(f)
+                
+                if save_data.get("game_state") != "playing":
+                    return False
+                
+                self.gold = save_data.get("gold", STARTING_GOLD)
+                self.lives = save_data.get("lives", STARTING_LIVES)
+                self.wave = save_data.get("wave", STARTING_WAVE)
+                self.score = save_data.get("score", 0)
+                self.current_level = save_data.get("current_level", 1)
+                self.current_map_index = save_data.get("current_map_index", 0)
+                self.game_speed = save_data.get("game_speed", DEFAULT_SPEED)
+                self.highest_unlocked_level = save_data.get("highest_unlocked_level", 1)
+                
+                self.game_map.load_map(self.current_map_index)
+                self.enemy_spawner = EnemySpawner(self.game_map)
+                self.tower_manager = TowerManager(self.game_map)
+                self.skill_manager = SkillManager()
+                self.trap_manager = TrapManager(self.game_map)
+                
+                towers_data = save_data.get("towers", [])
+                for tower_data in towers_data:
+                    tower_type = tower_data.get("tower_type")
+                    grid_x = tower_data.get("grid_x")
+                    grid_y = tower_data.get("grid_y")
+                    
+                    if self.tower_manager.place_tower(grid_x, grid_y, tower_type, float('inf')):
+                        tower = self.tower_manager.get_tower_at(grid_x, grid_y)
+                        if tower:
+                            tower.level = tower_data.get("level", 1)
+                            tower.damage = tower_data.get("damage", tower.damage)
+                            tower.range = tower_data.get("range", tower.range)
+                            tower.upgrade_cost = tower_data.get("upgrade_cost", tower.upgrade_cost)
+                
+                traps_data = save_data.get("traps", [])
+                for trap_data in traps_data:
+                    trap_type = trap_data.get("trap_type")
+                    grid_x = trap_data.get("grid_x")
+                    grid_y = trap_data.get("grid_y")
+                    
+                    if self.trap_manager.place_trap(grid_x, grid_y, trap_type, float('inf')):
+                        trap = self.trap_manager.trap_grid.get((grid_x, grid_y))
+                        if trap:
+                            trap.activated = trap_data.get("activated", False)
+                            trap.end_time = trap_data.get("end_time", 0)
+                
+                skill_cooldowns = save_data.get("skill_cooldowns", {})
+                for skill_type, cooldown_end in skill_cooldowns.items():
+                    self.skill_manager.cooldowns[skill_type] = cooldown_end
+                
+                self.selected_tower_type = None
+                self.selected_tower = None
+                self.selected_trap_type = None
+                self.wave_in_progress = False
+                self.enemies_to_spawn = []
+                self.paused = False
+                
+                return True
+        except Exception as e:
+            print(f"加载游戏状态失败: {e}")
+            return False
+    
+    def has_saved_game(self):
+        if not os.path.exists(SAVE_FILE):
+            return False
+        try:
+            with open(SAVE_FILE, 'r', encoding='utf-8') as f:
+                save_data = json.load(f)
+                return save_data.get("game_state") == "playing"
+        except:
+            return False
     
     def reset_game(self):
         self.gold = STARTING_GOLD
@@ -172,6 +329,7 @@ class TowerDefenseGame:
                     # 解锁下一关
                     if self.current_level < MAX_LEVELS:
                         self.highest_unlocked_level = max(self.highest_unlocked_level, self.current_level + 1)
+                        self.save_progress()
                     
                     # 尝试进入下一关
                     if self.start_next_level():
@@ -284,14 +442,33 @@ class TowerDefenseGame:
     def draw_menu(self):
         self.screen.fill(LIGHT_GRAY)
         
+        # 绘制渐变背景
+        for y in range(SCREEN_HEIGHT):
+            color = (
+                int(180 + 20 * (y / SCREEN_HEIGHT)),
+                int(180 + 20 * (y / SCREEN_HEIGHT)),
+                int(200 + 20 * (y / SCREEN_HEIGHT))
+            )
+            pygame.draw.line(self.screen, color, (0, y), (SCREEN_WIDTH, y))
+        
+        # 标题背景
+        title_bg = pygame.Rect(SCREEN_WIDTH // 2 - 250, 50, 500, 80)
+        pygame.draw.rect(self.screen, (40, 40, 60), title_bg, border_radius=10)
+        pygame.draw.rect(self.screen, GOLD, title_bg, 3, border_radius=10)
+        
         # 标题
-        title_text = self.font.render(TITLE, True, BLACK)
-        title_rect = title_text.get_rect(center=(SCREEN_WIDTH // 2, 80))
+        title_text = self.font.render(TITLE, True, GOLD)
+        title_rect = title_text.get_rect(center=(SCREEN_WIDTH // 2, 90))
         self.screen.blit(title_text, title_rect)
+        
+        # 游戏说明背景
+        info_bg = pygame.Rect(30, 150, 550, 220)
+        pygame.draw.rect(self.screen, (240, 240, 250), info_bg, border_radius=10)
+        pygame.draw.rect(self.screen, BLUE, info_bg, 2, border_radius=10)
         
         # 游戏说明
         instruction_title = self.small_font.render("游戏说明:", True, BLUE)
-        self.screen.blit(instruction_title, (50, 150))
+        self.screen.blit(instruction_title, (50, 160))
         
         instructions = [
             "1. 点击底部防御塔图标，然后点击地图空地放置防御塔",
@@ -304,118 +481,201 @@ class TowerDefenseGame:
         ]
         
         for i, instruction in enumerate(instructions):
-            text = self.tiny_font if hasattr(self, 'tiny_font') else self.small_font
             inst_text = self.small_font.render(instruction, True, BLACK)
-            self.screen.blit(inst_text, (50, 180 + i * 28))
+            self.screen.blit(inst_text, (50, 190 + i * 28))
+        
+        # 地图选择背景
+        map_bg = pygame.Rect(SCREEN_WIDTH - 280, 150, 250, 220)
+        pygame.draw.rect(self.screen, (240, 240, 250), map_bg, border_radius=10)
+        pygame.draw.rect(self.screen, GREEN, map_bg, 2, border_radius=10)
         
         # 地图选择
         map_text = self.font.render("选择地图:", True, BLACK)
-        map_rect = map_text.get_rect(center=(SCREEN_WIDTH // 2, 400))
+        map_rect = map_text.get_rect(center=(SCREEN_WIDTH - 155, 175))
         self.screen.blit(map_text, map_rect)
         
+        self.map_buttons = []
         for i, map_name in enumerate(self.available_maps):
             color = GREEN if i == self.current_map_index else GRAY
-            btn_rect = pygame.Rect(SCREEN_WIDTH // 2 - 100, 450 + i * 60, 200, 50)
-            pygame.draw.rect(self.screen, color, btn_rect)
+            btn_rect = pygame.Rect(SCREEN_WIDTH - 250, 210 + i * 60, 200, 50)
+            self.map_buttons.append(btn_rect)
+            pygame.draw.rect(self.screen, color, btn_rect, border_radius=8)
+            pygame.draw.rect(self.screen, WHITE, btn_rect, 2, border_radius=8)
             btn_text = self.font.render(map_name, True, WHITE)
             btn_text_rect = btn_text.get_rect(center=btn_rect.center)
             self.screen.blit(btn_text, btn_text_rect)
         
+        # 继续游戏按钮（如果有保存的游戏）
+        self.continue_button = None
+        if self.has_saved_game():
+            continue_rect = pygame.Rect(SCREEN_WIDTH // 2 - 220, SCREEN_HEIGHT - 180, 200, 60)
+            pygame.draw.rect(self.screen, CYAN, continue_rect, border_radius=10)
+            pygame.draw.rect(self.screen, WHITE, continue_rect, 2, border_radius=10)
+            continue_text = self.font.render("继续游戏", True, BLACK)
+            continue_text_rect = continue_text.get_rect(center=continue_rect.center)
+            self.screen.blit(continue_text, continue_text_rect)
+            self.continue_button = continue_rect
+        
         # 开始按钮
-        start_rect = pygame.Rect(SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT - 120, 200, 60)
-        pygame.draw.rect(self.screen, BLUE, start_rect)
-        start_text = self.font.render("开始游戏", True, WHITE)
+        start_rect = pygame.Rect(SCREEN_WIDTH // 2 + 20, SCREEN_HEIGHT - 180, 200, 60)
+        pygame.draw.rect(self.screen, BLUE, start_rect, border_radius=10)
+        pygame.draw.rect(self.screen, WHITE, start_rect, 2, border_radius=10)
+        start_text = self.font.render("开始新游戏", True, WHITE)
         start_text_rect = start_text.get_rect(center=start_rect.center)
         self.screen.blit(start_text, start_text_rect)
+        self.start_button = start_rect
+        
+        # 快捷提示
+        tip_font = get_chinese_font(16)
+        tip_text = tip_font.render("提示: 游戏中按S键保存游戏进度", True, (80, 80, 80))
+        self.screen.blit(tip_text, (20, SCREEN_HEIGHT - 30))
         
         pygame.display.flip()
     
     def draw_game_over(self):
-        self.screen.fill(LIGHT_GRAY)
+        for y in range(SCREEN_HEIGHT):
+            color = (
+                int(50 + 30 * (y / SCREEN_HEIGHT)),
+                int(20 + 20 * (y / SCREEN_HEIGHT)),
+                int(20 + 20 * (y / SCREEN_HEIGHT))
+            )
+            pygame.draw.line(self.screen, color, (0, y), (SCREEN_WIDTH, y))
+        
+        title_bg = pygame.Rect(SCREEN_WIDTH // 2 - 180, 100, 360, 80)
+        pygame.draw.rect(self.screen, (80, 0, 0), title_bg, border_radius=15)
+        pygame.draw.rect(self.screen, RED, title_bg, 4, border_radius=15)
         
         title_text = self.font.render("游戏结束", True, RED)
-        title_rect = title_text.get_rect(center=(SCREEN_WIDTH // 2, 150))
+        title_rect = title_text.get_rect(center=(SCREEN_WIDTH // 2, 140))
         self.screen.blit(title_text, title_rect)
         
-        score_text = self.font.render(f"最终得分: {self.score}", True, BLACK)
-        score_rect = score_text.get_rect(center=(SCREEN_WIDTH // 2, 250))
+        info_bg = pygame.Rect(SCREEN_WIDTH // 2 - 200, 220, 400, 120)
+        pygame.draw.rect(self.screen, (60, 60, 80), info_bg, border_radius=10)
+        pygame.draw.rect(self.screen, WHITE, info_bg, 2, border_radius=10)
+        
+        score_font = get_chinese_font(28)
+        score_text = score_font.render(f"最终得分: {self.score}", True, YELLOW)
+        score_rect = score_text.get_rect(center=(SCREEN_WIDTH // 2, 260))
         self.screen.blit(score_text, score_rect)
         
-        wave_text = self.font.render(f"到达波次: {self.wave}", True, BLACK)
-        wave_rect = wave_text.get_rect(center=(SCREEN_WIDTH // 2, 300))
+        wave_text = score_font.render(f"到达波次: {self.wave}", True, WHITE)
+        wave_rect = wave_text.get_rect(center=(SCREEN_WIDTH // 2, 310))
         self.screen.blit(wave_text, wave_rect)
         
-        restart_rect = pygame.Rect(SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT - 200, 200, 60)
-        pygame.draw.rect(self.screen, BLUE, restart_rect)
+        restart_rect = pygame.Rect(SCREEN_WIDTH // 2 - 220, SCREEN_HEIGHT - 180, 200, 60)
+        pygame.draw.rect(self.screen, BLUE, restart_rect, border_radius=10)
+        pygame.draw.rect(self.screen, WHITE, restart_rect, 2, border_radius=10)
         restart_text = self.font.render("重新开始", True, WHITE)
         restart_text_rect = restart_text.get_rect(center=restart_rect.center)
         self.screen.blit(restart_text, restart_text_rect)
+        self.restart_button = restart_rect
         
-        menu_rect = pygame.Rect(SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT - 120, 200, 60)
-        pygame.draw.rect(self.screen, GRAY, menu_rect)
+        menu_rect = pygame.Rect(SCREEN_WIDTH // 2 + 20, SCREEN_HEIGHT - 180, 200, 60)
+        pygame.draw.rect(self.screen, GRAY, menu_rect, border_radius=10)
+        pygame.draw.rect(self.screen, WHITE, menu_rect, 2, border_radius=10)
         menu_text = self.font.render("返回菜单", True, WHITE)
         menu_text_rect = menu_text.get_rect(center=menu_rect.center)
         self.screen.blit(menu_text, menu_text_rect)
+        self.menu_button_game_over = menu_rect
         
         pygame.display.flip()
     
     def draw_victory(self):
-        self.screen.fill(LIGHT_GRAY)
+        for y in range(SCREEN_HEIGHT):
+            color = (
+                int(20 + 30 * (y / SCREEN_HEIGHT)),
+                int(60 + 40 * (y / SCREEN_HEIGHT)),
+                int(20 + 30 * (y / SCREEN_HEIGHT))
+            )
+            pygame.draw.line(self.screen, color, (0, y), (SCREEN_WIDTH, y))
         
-        title_text = self.font.render("胜利！", True, GREEN)
-        title_rect = title_text.get_rect(center=(SCREEN_WIDTH // 2, 150))
+        title_bg = pygame.Rect(SCREEN_WIDTH // 2 - 150, 100, 300, 80)
+        pygame.draw.rect(self.screen, (0, 80, 0), title_bg, border_radius=15)
+        pygame.draw.rect(self.screen, GOLD, title_bg, 4, border_radius=15)
+        
+        title_text = self.font.render("胜 利 ！", True, GOLD)
+        title_rect = title_text.get_rect(center=(SCREEN_WIDTH // 2, 140))
         self.screen.blit(title_text, title_rect)
         
-        score_text = self.font.render(f"最终得分: {self.score}", True, BLACK)
-        score_rect = score_text.get_rect(center=(SCREEN_WIDTH // 2, 250))
+        info_bg = pygame.Rect(SCREEN_WIDTH // 2 - 200, 220, 400, 150)
+        pygame.draw.rect(self.screen, (60, 80, 60), info_bg, border_radius=10)
+        pygame.draw.rect(self.screen, GOLD, info_bg, 2, border_radius=10)
+        
+        score_font = get_chinese_font(28)
+        score_text = score_font.render(f"最终得分: {self.score}", True, GOLD)
+        score_rect = score_text.get_rect(center=(SCREEN_WIDTH // 2, 260))
         self.screen.blit(score_text, score_rect)
         
-        lives_text = self.font.render(f"剩余生命: {self.lives}", True, BLACK)
-        lives_rect = lives_text.get_rect(center=(SCREEN_WIDTH // 2, 300))
+        lives_text = score_font.render(f"剩余生命: {self.lives}", True, WHITE)
+        lives_rect = lives_text.get_rect(center=(SCREEN_WIDTH // 2, 310))
         self.screen.blit(lives_text, lives_rect)
         
-        restart_rect = pygame.Rect(SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT - 200, 200, 60)
-        pygame.draw.rect(self.screen, BLUE, restart_rect)
+        level_text = score_font.render(f"通关关卡: {self.current_level}", True, CYAN)
+        level_rect = level_text.get_rect(center=(SCREEN_WIDTH // 2, 360))
+        self.screen.blit(level_text, level_rect)
+        
+        restart_rect = pygame.Rect(SCREEN_WIDTH // 2 - 220, SCREEN_HEIGHT - 180, 200, 60)
+        pygame.draw.rect(self.screen, BLUE, restart_rect, border_radius=10)
+        pygame.draw.rect(self.screen, WHITE, restart_rect, 2, border_radius=10)
         restart_text = self.font.render("再玩一次", True, WHITE)
         restart_text_rect = restart_text.get_rect(center=restart_rect.center)
         self.screen.blit(restart_text, restart_text_rect)
+        self.restart_button_victory = restart_rect
         
-        menu_rect = pygame.Rect(SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT - 120, 200, 60)
-        pygame.draw.rect(self.screen, GRAY, menu_rect)
+        menu_rect = pygame.Rect(SCREEN_WIDTH // 2 + 20, SCREEN_HEIGHT - 180, 200, 60)
+        pygame.draw.rect(self.screen, GRAY, menu_rect, border_radius=10)
+        pygame.draw.rect(self.screen, WHITE, menu_rect, 2, border_radius=10)
         menu_text = self.font.render("返回菜单", True, WHITE)
         menu_text_rect = menu_text.get_rect(center=menu_rect.center)
         self.screen.blit(menu_text, menu_text_rect)
+        self.menu_button_victory = menu_rect
         
         pygame.display.flip()
     
     def handle_menu_click(self, pos):
-        for i in range(len(self.available_maps)):
-            btn_rect = pygame.Rect(SCREEN_WIDTH // 2 - 100, 450 + i * 60, 200, 50)
-            if btn_rect.collidepoint(pos):
-                if i == 0:
-                    self.current_map_index = i
-                    self.game_state = LEVEL_SELECT
-                else:
-                    self.current_map_index = i
-                return
+        if hasattr(self, 'continue_button') and self.continue_button and self.continue_button.collidepoint(pos):
+            if self.load_game_state():
+                self.game_state = PLAYING
+            return
         
-        start_rect = pygame.Rect(SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT - 120, 200, 60)
-        if start_rect.collidepoint(pos):
+        if hasattr(self, 'start_button') and self.start_button.collidepoint(pos):
             if self.current_map_index == 0:
                 self.game_state = LEVEL_SELECT
             else:
                 self.reset_game()
                 self.game_state = PLAYING
+            return
+        
+        if hasattr(self, 'map_buttons'):
+            for i, btn_rect in enumerate(self.map_buttons):
+                if btn_rect.collidepoint(pos):
+                    self.current_map_index = i
+                    self.save_progress()
+                    return
     
     def draw_level_select(self):
-        self.screen.fill(LIGHT_GRAY)
+        for y in range(SCREEN_HEIGHT):
+            color = (
+                int(180 + 20 * (y / SCREEN_HEIGHT)),
+                int(190 + 20 * (y / SCREEN_HEIGHT)),
+                int(200 + 20 * (y / SCREEN_HEIGHT))
+            )
+            pygame.draw.line(self.screen, color, (0, y), (SCREEN_WIDTH, y))
         
-        title_text = self.font.render("选择关卡", True, BLACK)
-        title_rect = title_text.get_rect(center=(SCREEN_WIDTH // 2, 80))
+        title_bg = pygame.Rect(SCREEN_WIDTH // 2 - 200, 40, 400, 70)
+        pygame.draw.rect(self.screen, (40, 40, 60), title_bg, border_radius=10)
+        pygame.draw.rect(self.screen, GOLD, title_bg, 3, border_radius=10)
+        
+        title_text = self.font.render("选择关卡", True, GOLD)
+        title_rect = title_text.get_rect(center=(SCREEN_WIDTH // 2, 75))
         self.screen.blit(title_text, title_rect)
         
+        info_bg = pygame.Rect(SCREEN_WIDTH // 2 - 150, 120, 300, 40)
+        pygame.draw.rect(self.screen, (240, 240, 255), info_bg, border_radius=8)
+        pygame.draw.rect(self.screen, BLUE, info_bg, 2, border_radius=8)
+        
         info_text = self.small_font.render(f"已解锁至第 {self.highest_unlocked_level} 关", True, BLUE)
-        info_rect = info_text.get_rect(center=(SCREEN_WIDTH // 2, 130))
+        info_rect = info_text.get_rect(center=(SCREEN_WIDTH // 2, 140))
         self.screen.blit(info_text, info_rect)
         
         cols = 5
@@ -443,10 +703,13 @@ class TowerDefenseGame:
             
             if level_num <= self.highest_unlocked_level:
                 if level_num == self.highest_unlocked_level:
-                    pygame.draw.rect(self.screen, GOLD, btn_rect)
+                    pygame.draw.rect(self.screen, GOLD, btn_rect, border_radius=10)
+                    pygame.draw.rect(self.screen, (200, 150, 0), btn_rect, 4, border_radius=10)
                 else:
-                    pygame.draw.rect(self.screen, GREEN, btn_rect)
-                pygame.draw.rect(self.screen, WHITE, btn_rect, 3)
+                    pygame.draw.rect(self.screen, GREEN, btn_rect, border_radius=10)
+                    pygame.draw.rect(self.screen, (0, 200, 0), btn_rect, 2, border_radius=10)
+                
+                pygame.draw.rect(self.screen, WHITE, btn_rect, 1, border_radius=10)
                 
                 level_text = self.font.render(str(level_num), True, WHITE)
                 level_text_rect = level_text.get_rect(center=(btn_x + btn_width // 2, btn_y + btn_height // 3))
@@ -458,16 +721,16 @@ class TowerDefenseGame:
                 name_text_rect = name_text.get_rect(center=(btn_x + btn_width // 2, btn_y + btn_height * 2 // 3))
                 self.screen.blit(name_text, name_text_rect)
             else:
-                pygame.draw.rect(self.screen, DARK_GRAY, btn_rect)
-                pygame.draw.rect(self.screen, GRAY, btn_rect, 3)
+                pygame.draw.rect(self.screen, DARK_GRAY, btn_rect, border_radius=10)
+                pygame.draw.rect(self.screen, GRAY, btn_rect, 2, border_radius=10)
                 
                 lock_text = self.font.render("🔒", True, GRAY)
                 lock_text_rect = lock_text.get_rect(center=(btn_x + btn_width // 2, btn_y + btn_height // 2))
                 self.screen.blit(lock_text, lock_text_rect)
         
         back_rect = pygame.Rect(SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT - 100, 200, 60)
-        pygame.draw.rect(self.screen, BLUE, back_rect)
-        pygame.draw.rect(self.screen, WHITE, back_rect, 2)
+        pygame.draw.rect(self.screen, BLUE, back_rect, border_radius=10)
+        pygame.draw.rect(self.screen, WHITE, back_rect, 2, border_radius=10)
         back_text = self.font.render("返回", True, WHITE)
         back_text_rect = back_text.get_rect(center=back_rect.center)
         self.screen.blit(back_text, back_text_rect)
@@ -491,14 +754,23 @@ class TowerDefenseGame:
                     return
     
     def handle_game_over_click(self, pos):
-        restart_rect = pygame.Rect(SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT - 200, 200, 60)
-        if restart_rect.collidepoint(pos):
+        if hasattr(self, 'restart_button') and self.restart_button.collidepoint(pos):
             self.reset_game()
             self.game_state = PLAYING
+            return
         
-        menu_rect = pygame.Rect(SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT - 120, 200, 60)
-        if menu_rect.collidepoint(pos):
+        if hasattr(self, 'restart_button_victory') and self.restart_button_victory.collidepoint(pos):
+            self.reset_game()
+            self.game_state = PLAYING
+            return
+        
+        if hasattr(self, 'menu_button_game_over') and self.menu_button_game_over.collidepoint(pos):
             self.game_state = MENU
+            return
+        
+        if hasattr(self, 'menu_button_victory') and self.menu_button_victory.collidepoint(pos):
+            self.game_state = MENU
+            return
     
     def handle_playing_click(self, pos):
         # 检查关卡完成界面的继续按钮
@@ -570,6 +842,9 @@ class TowerDefenseGame:
                             self.toggle_game_speed()
                         elif event.key == pygame.K_m:
                             self.return_to_menu()
+                        elif event.key == pygame.K_s:
+                            if self.save_game_state():
+                                print("游戏已保存!")
             
             if self.game_state == MENU:
                 self.draw_menu()
