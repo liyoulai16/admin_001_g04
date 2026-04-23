@@ -3,7 +3,7 @@ import pygame
 # 游戏窗口设置
 SCREEN_WIDTH = 1200
 SCREEN_HEIGHT = 900
-UI_HEIGHT = 180
+UI_HEIGHT = 200
 FPS = 60
 TITLE = "塔防策略游戏"
 
