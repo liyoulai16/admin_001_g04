@@ -176,7 +176,11 @@ class Tower:
     def draw_icon(self, screen):
         center_x = self.grid_x * GRID_SIZE + GRID_SIZE // 2
         center_y = self.grid_y * GRID_SIZE + GRID_SIZE // 2
-        size = GRID_SIZE - 8
+        base_size = GRID_SIZE - 8
+        size = base_size + (self.level - 1) * 4
+        
+        level_brightness = min(40 + (self.level - 1) * 15, 100)
+        brighter_color = tuple(min(c + level_brightness, 255) for c in self.color)
         
         if self.tower_type == "arrow":
             pygame.draw.rect(screen, self.color, 
@@ -374,9 +378,54 @@ class Tower:
                              GRID_SIZE - 4, GRID_SIZE - 4), 2)
         
         if self.level > 1:
-            font = pygame.font.Font(None, 20)
-            level_text = font.render(str(self.level), True, WHITE)
-            screen.blit(level_text, (self.grid_x * GRID_SIZE + 2, self.grid_y * GRID_SIZE + 2))
+            level_border_color = self.color
+            if self.level >= 3:
+                level_border_color = GOLD
+            if self.level >= 5:
+                level_border_color = (255, 50, 50)
+            
+            border_offset = (self.level - 1) * 2
+            pygame.draw.rect(screen, level_border_color,
+                            (self.grid_x * GRID_SIZE + 2 - border_offset, 
+                             self.grid_y * GRID_SIZE + 2 - border_offset,
+                             GRID_SIZE - 4 + border_offset * 2, 
+                             GRID_SIZE - 4 + border_offset * 2), 2)
+        
+        if self.level >= 3:
+            center_x = self.grid_x * GRID_SIZE + GRID_SIZE // 2
+            center_y = self.grid_y * GRID_SIZE + GRID_SIZE // 2
+            star_count = self.level - 2
+            
+            for i in range(star_count):
+                star_x = center_x - (star_count - 1) * 6 + i * 12
+                star_y = self.grid_y * GRID_SIZE + GRID_SIZE - 6
+                
+                if self.level >= 5:
+                    pygame.draw.circle(screen, (255, 215, 0), (star_x, star_y), 5)
+                    pygame.draw.circle(screen, (255, 255, 100), (star_x, star_y), 3)
+                else:
+                    pygame.draw.polygon(screen, GOLD, [
+                        (star_x, star_y - 5),
+                        (star_x + 3, star_y),
+                        (star_x, star_y + 5),
+                        (star_x - 3, star_y)
+                    ])
+        
+        if self.level > 1:
+            font = pygame.font.Font(None, 16)
+            level_bg = pygame.Rect(self.grid_x * GRID_SIZE, self.grid_y * GRID_SIZE, 18, 18)
+            pygame.draw.rect(screen, (0, 0, 0, 180), level_bg, border_radius=3)
+            
+            if self.level >= 5:
+                level_color = (255, 50, 50)
+            elif self.level >= 3:
+                level_color = GOLD
+            else:
+                level_color = WHITE
+            
+            level_text = font.render(str(self.level), True, level_color)
+            text_rect = level_text.get_rect(center=level_bg.center)
+            screen.blit(level_text, text_rect)
         
         if is_selected:
             pygame.draw.rect(screen, YELLOW,

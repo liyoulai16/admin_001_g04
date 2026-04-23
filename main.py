@@ -779,6 +779,21 @@ class TowerDefenseGame:
                 self.level_completed = False
             return
         
+        # 检查升级/出售按钮（这些按钮在右上角的塔信息面板中）
+        if self.selected_tower:
+            if hasattr(self.ui, 'upgrade_button') and self.ui.upgrade_button and self.ui.upgrade_button.collidepoint(pos):
+                upgrade_cost = self.selected_tower.get_upgrade_cost()
+                if self.gold >= upgrade_cost:
+                    if self.tower_manager.upgrade_tower(self.selected_tower):
+                        self.gold -= upgrade_cost
+                return
+            
+            if hasattr(self.ui, 'sell_button') and self.ui.sell_button and self.ui.sell_button.collidepoint(pos):
+                self.gold += self.tower_manager.sell_tower(self.selected_tower)
+                self.selected_tower = None
+                return
+        
+        # 检查UI区域的点击（底部区域）
         if pos[1] >= SCREEN_HEIGHT - UI_HEIGHT:
             self.ui.handle_click(pos)
             return

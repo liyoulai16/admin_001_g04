@@ -51,7 +51,7 @@ class UI:
         hud_height = 35
         content_start_y = ui_start_y + hud_height + 5
         
-        towers_per_row = 8
+        towers_per_row = 7
         tower_list = list(TOWER_TYPES.items())
         for i, (tower_type, config) in enumerate(tower_list):
             row = i // towers_per_row
@@ -65,12 +65,12 @@ class UI:
                 "config": config
             })
         
+        skill_btn_width = 80
         skill_start_x = 10 + towers_per_row * (btn_width + btn_spacing) + 20
-        skill_label_y = content_start_y
         for i, (skill_type, config) in enumerate(SKILLS.items()):
-            x = skill_start_x + i * (btn_width + btn_spacing)
+            x = skill_start_x + i * (skill_btn_width + btn_spacing)
             y = content_start_y
-            btn_rect = pygame.Rect(x, y, btn_width, btn_height)
+            btn_rect = pygame.Rect(x, y, skill_btn_width, btn_height)
             self.skill_buttons.append({
                 "rect": btn_rect,
                 "type": skill_type,
@@ -79,23 +79,24 @@ class UI:
         
         trap_start_x = skill_start_x
         for i, (trap_type, config) in enumerate(TRAP_TYPES.items()):
-            x = trap_start_x + i * (btn_width + btn_spacing)
+            x = trap_start_x + i * (skill_btn_width + btn_spacing)
             y = content_start_y + btn_height + btn_spacing
-            btn_rect = pygame.Rect(x, y, btn_width, btn_height)
+            btn_rect = pygame.Rect(x, y, skill_btn_width, btn_height)
             self.trap_buttons.append({
                 "rect": btn_rect,
                 "type": trap_type,
                 "config": config
             })
         
-        control_start_x = SCREEN_WIDTH - 160
-        control_btn_width = 140
-        control_btn_height = 40
+        control_btn_width = 120
+        control_btn_height = 32
+        control_spacing = 5
+        control_start_x = SCREEN_WIDTH - (control_btn_width * 2 + control_spacing) - 10
         
         self.wave_button = pygame.Rect(control_start_x, content_start_y, control_btn_width, control_btn_height)
-        self.pause_button = pygame.Rect(control_start_x, content_start_y + control_btn_height + 5, control_btn_width, control_btn_height)
-        self.speed_button = pygame.Rect(control_start_x, content_start_y + 2 * (control_btn_height + 5), control_btn_width, control_btn_height)
-        self.menu_button = pygame.Rect(control_start_x, content_start_y + 3 * (control_btn_height + 5), control_btn_width, control_btn_height)
+        self.pause_button = pygame.Rect(control_start_x + control_btn_width + control_spacing, content_start_y, control_btn_width, control_btn_height)
+        self.speed_button = pygame.Rect(control_start_x, content_start_y + control_btn_height + control_spacing, control_btn_width, control_btn_height)
+        self.menu_button = pygame.Rect(control_start_x + control_btn_width + control_spacing, content_start_y + control_btn_height + control_spacing, control_btn_width, control_btn_height)
     
     def get_unlocked_towers(self):
         if hasattr(self.game, 'current_level') and self.game.current_level in LEVELS:
@@ -521,7 +522,7 @@ class UI:
             screen.blit(name_text, name_rect)
     
     def draw_wave_button(self, screen, mouse_pos):
-        control_font = get_chinese_font(20)
+        control_font = get_chinese_font(16)
         
         wave_hovered = self.wave_button.collidepoint(mouse_pos)
         pause_hovered = self.pause_button.collidepoint(mouse_pos)
@@ -529,72 +530,72 @@ class UI:
         menu_hovered = self.menu_button.collidepoint(mouse_pos)
         
         if self.game.wave_in_progress:
-            pygame.draw.rect(screen, GRAY, self.wave_button, border_radius=8)
-            wave_text = control_font.render("波次进行中...", True, WHITE)
+            pygame.draw.rect(screen, GRAY, self.wave_button, border_radius=6)
+            wave_text = control_font.render("波次进行中", True, WHITE)
         else:
             if wave_hovered:
-                pygame.draw.rect(screen, (0, 200, 0), self.wave_button, border_radius=8)
+                pygame.draw.rect(screen, (0, 200, 0), self.wave_button, border_radius=6)
             else:
-                pygame.draw.rect(screen, GREEN, self.wave_button, border_radius=8)
+                pygame.draw.rect(screen, GREEN, self.wave_button, border_radius=6)
             wave_text = control_font.render("开始波次", True, WHITE)
         
         if wave_hovered:
-            pygame.draw.rect(screen, GOLD, self.wave_button, 3, border_radius=8)
+            pygame.draw.rect(screen, GOLD, self.wave_button, 3, border_radius=6)
         else:
-            pygame.draw.rect(screen, WHITE, self.wave_button, 2, border_radius=8)
+            pygame.draw.rect(screen, WHITE, self.wave_button, 2, border_radius=6)
         text_rect = wave_text.get_rect(center=self.wave_button.center)
         screen.blit(wave_text, text_rect)
         
         if self.game.paused:
             if pause_hovered:
-                pygame.draw.rect(screen, (255, 255, 100), self.pause_button, border_radius=8)
+                pygame.draw.rect(screen, (255, 255, 100), self.pause_button, border_radius=6)
             else:
-                pygame.draw.rect(screen, YELLOW, self.pause_button, border_radius=8)
-            pause_text = control_font.render("继续游戏", True, BLACK)
+                pygame.draw.rect(screen, YELLOW, self.pause_button, border_radius=6)
+            pause_text = control_font.render("继续", True, BLACK)
         else:
             if pause_hovered:
-                pygame.draw.rect(screen, (50, 50, 255), self.pause_button, border_radius=8)
+                pygame.draw.rect(screen, (50, 50, 255), self.pause_button, border_radius=6)
             else:
-                pygame.draw.rect(screen, BLUE, self.pause_button, border_radius=8)
-            pause_text = control_font.render("暂停游戏", True, WHITE)
+                pygame.draw.rect(screen, BLUE, self.pause_button, border_radius=6)
+            pause_text = control_font.render("暂停", True, WHITE)
         
         if pause_hovered:
-            pygame.draw.rect(screen, GOLD, self.pause_button, 3, border_radius=8)
+            pygame.draw.rect(screen, GOLD, self.pause_button, 3, border_radius=6)
         else:
-            pygame.draw.rect(screen, WHITE, self.pause_button, 2, border_radius=8)
+            pygame.draw.rect(screen, WHITE, self.pause_button, 2, border_radius=6)
         pause_rect = pause_text.get_rect(center=self.pause_button.center)
         screen.blit(pause_text, pause_rect)
         
         if self.game.game_speed == GAME_SPEEDS["double"]:
             if speed_hovered:
-                pygame.draw.rect(screen, (255, 255, 100), self.speed_button, border_radius=8)
+                pygame.draw.rect(screen, (255, 255, 100), self.speed_button, border_radius=6)
             else:
-                pygame.draw.rect(screen, YELLOW, self.speed_button, border_radius=8)
-            speed_text = control_font.render("速度: 2x (点击切换)", True, BLACK)
+                pygame.draw.rect(screen, YELLOW, self.speed_button, border_radius=6)
+            speed_text = control_font.render("2倍速", True, BLACK)
         else:
             if speed_hovered:
-                pygame.draw.rect(screen, (150, 0, 150), self.speed_button, border_radius=8)
+                pygame.draw.rect(screen, (150, 0, 150), self.speed_button, border_radius=6)
             else:
-                pygame.draw.rect(screen, PURPLE, self.speed_button, border_radius=8)
-            speed_text = control_font.render("速度: 1x (点击切换)", True, WHITE)
+                pygame.draw.rect(screen, PURPLE, self.speed_button, border_radius=6)
+            speed_text = control_font.render("1倍速", True, WHITE)
         
         if speed_hovered:
-            pygame.draw.rect(screen, GOLD, self.speed_button, 3, border_radius=8)
+            pygame.draw.rect(screen, GOLD, self.speed_button, 3, border_radius=6)
         else:
-            pygame.draw.rect(screen, WHITE, self.speed_button, 2, border_radius=8)
+            pygame.draw.rect(screen, WHITE, self.speed_button, 2, border_radius=6)
         speed_rect = speed_text.get_rect(center=self.speed_button.center)
         screen.blit(speed_text, speed_rect)
         
         if menu_hovered:
-            pygame.draw.rect(screen, (100, 100, 100), self.menu_button, border_radius=8)
+            pygame.draw.rect(screen, (100, 100, 100), self.menu_button, border_radius=6)
         else:
-            pygame.draw.rect(screen, GRAY, self.menu_button, border_radius=8)
+            pygame.draw.rect(screen, GRAY, self.menu_button, border_radius=6)
         
         if menu_hovered:
-            pygame.draw.rect(screen, GOLD, self.menu_button, 3, border_radius=8)
+            pygame.draw.rect(screen, GOLD, self.menu_button, 3, border_radius=6)
         else:
-            pygame.draw.rect(screen, WHITE, self.menu_button, 2, border_radius=8)
-        menu_text = control_font.render("返回主菜单", True, WHITE)
+            pygame.draw.rect(screen, WHITE, self.menu_button, 2, border_radius=6)
+        menu_text = control_font.render("主菜单", True, WHITE)
         menu_rect = menu_text.get_rect(center=self.menu_button.center)
         screen.blit(menu_text, menu_rect)
     
