@@ -92,7 +92,7 @@ class GameMap:
             self.path_grid.add((x, GRID_ROWS // 2))
             self.path_points.append((x * GRID_SIZE + GRID_SIZE // 2, (GRID_ROWS // 2) * GRID_SIZE + GRID_SIZE // 2))
         
-        for y in range(GRID_ROWS // 2, GRID_ROWS - 3, -1):
+        for y in range(GRID_ROWS // 2, GRID_ROWS - 2):
             self.grid[y][2 * GRID_COLS // 3] = 1
             self.path_grid.add((2 * GRID_COLS // 3, y))
             self.path_points.append(((2 * GRID_COLS // 3) * GRID_SIZE + GRID_SIZE // 2, y * GRID_SIZE + GRID_SIZE // 2))
@@ -166,8 +166,8 @@ class GameMap:
             pygame.draw.rect(screen, START_GREEN, start_rect)
             pygame.draw.rect(screen, WHITE, start_rect, 3)
             
-            start_font = pygame.font.Font(None, 24)
-            start_text = start_font.render("START", True, WHITE)
+            start_font = pygame.font.Font(None, 28)
+            start_text = start_font.render("S", True, WHITE)
             start_text_rect = start_text.get_rect(center=(start[0], start[1]))
             screen.blit(start_text, start_text_rect)
             
@@ -175,7 +175,7 @@ class GameMap:
             pygame.draw.rect(screen, END_RED, end_rect)
             pygame.draw.rect(screen, WHITE, end_rect, 3)
             
-            end_font = pygame.font.Font(None, 24)
-            end_text = end_font.render("END", True, WHITE)
+            end_font = pygame.font.Font(None, 28)
+            end_text = end_font.render("E", True, WHITE)
             end_text_rect = end_text.get_rect(center=(end[0], end[1]))
             screen.blit(end_text, end_text_rect)
