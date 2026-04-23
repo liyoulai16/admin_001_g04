@@ -66,6 +66,7 @@ class TowerDefenseGame:
         # 关卡进度
         self.highest_unlocked_level = 1
         self.selected_level = 1
+        self.level_stars = {}  # 存储每关的星级评价: {level: stars}
         
         # 加载保存的进度
         self.load_progress()
@@ -73,7 +74,8 @@ class TowerDefenseGame:
     def save_progress(self):
         save_data = {
             "highest_unlocked_level": self.highest_unlocked_level,
-            "current_map_index": self.current_map_index
+            "current_map_index": self.current_map_index,
+            "level_stars": self.level_stars
         }
         try:
             with open(SAVE_FILE, 'w', encoding='utf-8') as f:
@@ -91,10 +93,20 @@ class TowerDefenseGame:
                 save_data = json.load(f)
                 self.highest_unlocked_level = save_data.get("highest_unlocked_level", 1)
                 self.current_map_index = save_data.get("current_map_index", 0)
+                self.level_stars = save_data.get("level_stars", {})
             return True
         except Exception as e:
             print(f"加载进度失败: {e}")
             return False
+    
+    def get_level_stars(self, level):
+        return self.level_stars.get(str(level), 0) if isinstance(level, int) else self.level_stars.get(level, 0)
+    
+    def set_level_stars(self, level, stars):
+        current_stars = self.get_level_stars(level)
+        if stars > current_stars:
+            self.level_stars[str(level)] = stars
+            self.save_progress()
     
     def save_game_state(self):
         towers_data = []
@@ -275,6 +287,8 @@ class TowerDefenseGame:
         self.completed_level = self.current_level
         self.completed_stars = self.calculate_stars(self.lives)
         self.completed_gold_bonus = LEVELS[self.current_level]["gold_bonus"]
+        
+        self.set_level_stars(self.current_level, self.completed_stars)
         
         if self.current_level < MAX_LEVELS:
             self.highest_unlocked_level = max(self.highest_unlocked_level, self.current_level + 1)
@@ -478,29 +492,59 @@ class TowerDefenseGame:
         lives_rect = lives_text.get_rect(center=(SCREEN_WIDTH // 2, 450))
         self.screen.blit(lives_text, lives_rect)
         
-        confirm_rect = pygame.Rect(SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT - 150, 200, 60)
-        pygame.draw.rect(self.screen, BLUE, confirm_rect, border_radius=10)
-        pygame.draw.rect(self.screen, WHITE, confirm_rect, 2, border_radius=10)
-        confirm_text = self.font.render("确认", True, WHITE)
-        confirm_text_rect = confirm_text.get_rect(center=confirm_rect.center)
-        self.screen.blit(confirm_text, confirm_text_rect)
+        mouse_pos = pygame.mouse.get_pos()
+        btn_width = 200
+        btn_height = 60
+        btn_y = SCREEN_HEIGHT - 150
         
-        self.level_complete_confirm_button = confirm_rect
+        self.level_complete_confirm_button = None
+        self.level_complete_next_button = None
         
         if self.completed_level < MAX_LEVELS:
-            next_rect = pygame.Rect(SCREEN_WIDTH // 2 - 220, SCREEN_HEIGHT - 150, 200, 60)
-            pygame.draw.rect(self.screen, GREEN, next_rect, border_radius=10)
-            pygame.draw.rect(self.screen, WHITE, next_rect, 2, border_radius=10)
+            next_rect = pygame.Rect(SCREEN_WIDTH // 2 - btn_width - 20, btn_y, btn_width, btn_height)
+            confirm_rect = pygame.Rect(SCREEN_WIDTH // 2 + 20, btn_y, btn_width, btn_height)
+            
+            next_hovered = next_rect.collidepoint(mouse_pos)
+            confirm_hovered = confirm_rect.collidepoint(mouse_pos)
+            
+            if next_hovered:
+                pygame.draw.rect(self.screen, (0, 200, 0), next_rect, border_radius=10)
+                pygame.draw.rect(self.screen, GOLD, next_rect, 3, border_radius=10)
+            else:
+                pygame.draw.rect(self.screen, GREEN, next_rect, border_radius=10)
+                pygame.draw.rect(self.screen, WHITE, next_rect, 2, border_radius=10)
+            
             next_text = self.font.render("下一关", True, WHITE)
             next_text_rect = next_text.get_rect(center=next_rect.center)
             self.screen.blit(next_text, next_text_rect)
             self.level_complete_next_button = next_rect
             
-            confirm_rect.x = SCREEN_WIDTH // 2 + 20
-            pygame.draw.rect(self.screen, BLUE, confirm_rect, border_radius=10)
-            pygame.draw.rect(self.screen, WHITE, confirm_rect, 2, border_radius=10)
+            if confirm_hovered:
+                pygame.draw.rect(self.screen, (50, 100, 255), confirm_rect, border_radius=10)
+                pygame.draw.rect(self.screen, GOLD, confirm_rect, 3, border_radius=10)
+            else:
+                pygame.draw.rect(self.screen, BLUE, confirm_rect, border_radius=10)
+                pygame.draw.rect(self.screen, WHITE, confirm_rect, 2, border_radius=10)
+            
+            confirm_text = self.font.render("确认", True, WHITE)
+            confirm_text_rect = confirm_text.get_rect(center=confirm_rect.center)
             self.screen.blit(confirm_text, confirm_text_rect)
+            self.level_complete_confirm_button = confirm_rect
         else:
+            confirm_rect = pygame.Rect(SCREEN_WIDTH // 2 - btn_width // 2, btn_y, btn_width, btn_height)
+            confirm_hovered = confirm_rect.collidepoint(mouse_pos)
+            
+            if confirm_hovered:
+                pygame.draw.rect(self.screen, (50, 100, 255), confirm_rect, border_radius=10)
+                pygame.draw.rect(self.screen, GOLD, confirm_rect, 3, border_radius=10)
+            else:
+                pygame.draw.rect(self.screen, BLUE, confirm_rect, border_radius=10)
+                pygame.draw.rect(self.screen, WHITE, confirm_rect, 2, border_radius=10)
+            
+            confirm_text = self.font.render("确认", True, WHITE)
+            confirm_text_rect = confirm_text.get_rect(center=confirm_rect.center)
+            self.screen.blit(confirm_text, confirm_text_rect)
+            self.level_complete_confirm_button = confirm_rect
             self.level_complete_next_button = None
         
         pygame.display.flip()
@@ -584,22 +628,43 @@ class TowerDefenseGame:
         inst_btn_rect = inst_btn_text.get_rect(center=self.instructions_button.center)
         self.screen.blit(inst_btn_text, inst_btn_rect)
         
+        mouse_pos = pygame.mouse.get_pos()
         self.continue_button = None
+        self.start_button = None
+        
+        btn_width = 200
+        btn_height = 60
+        btn_y = SCREEN_HEIGHT - 150
+        
         if self.has_saved_game():
-            continue_rect = pygame.Rect(SCREEN_WIDTH // 2 - 220, SCREEN_HEIGHT - 150, 200, 60)
-            pygame.draw.rect(self.screen, CYAN, continue_rect, border_radius=10)
-            pygame.draw.rect(self.screen, WHITE, continue_rect, 2, border_radius=10)
-            continue_text = self.font.render("继续游戏", True, BLACK)
+            continue_rect = pygame.Rect(SCREEN_WIDTH // 2 - btn_width - 20, btn_y, btn_width, btn_height)
+            continue_hovered = continue_rect.collidepoint(mouse_pos)
+            
+            if continue_hovered:
+                pygame.draw.rect(self.screen, (0, 200, 200), continue_rect, border_radius=10)
+                pygame.draw.rect(self.screen, GOLD, continue_rect, 3, border_radius=10)
+            else:
+                pygame.draw.rect(self.screen, CYAN, continue_rect, border_radius=10)
+                pygame.draw.rect(self.screen, WHITE, continue_rect, 2, border_radius=10)
+            
+            continue_text = self.font.render("继续游戏", True, BLACK if not continue_hovered else WHITE)
             continue_text_rect = continue_text.get_rect(center=continue_rect.center)
             self.screen.blit(continue_text, continue_text_rect)
             self.continue_button = continue_rect
             
-            start_rect = pygame.Rect(SCREEN_WIDTH // 2 + 20, SCREEN_HEIGHT - 150, 200, 60)
+            start_rect = pygame.Rect(SCREEN_WIDTH // 2 + 20, btn_y, btn_width, btn_height)
         else:
-            start_rect = pygame.Rect(SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT - 150, 200, 60)
+            start_rect = pygame.Rect(SCREEN_WIDTH // 2 - btn_width // 2, btn_y, btn_width, btn_height)
         
-        pygame.draw.rect(self.screen, GREEN, start_rect, border_radius=10)
-        pygame.draw.rect(self.screen, WHITE, start_rect, 2, border_radius=10)
+        start_hovered = start_rect.collidepoint(mouse_pos)
+        
+        if start_hovered:
+            pygame.draw.rect(self.screen, (0, 200, 0), start_rect, border_radius=10)
+            pygame.draw.rect(self.screen, GOLD, start_rect, 3, border_radius=10)
+        else:
+            pygame.draw.rect(self.screen, GREEN, start_rect, border_radius=10)
+            pygame.draw.rect(self.screen, WHITE, start_rect, 2, border_radius=10)
+        
         start_text = self.font.render("开始新游戏", True, WHITE)
         start_text_rect = start_text.get_rect(center=start_rect.center)
         self.screen.blit(start_text, start_text_rect)
@@ -815,12 +880,13 @@ class TowerDefenseGame:
         
         cols = 5
         btn_width = 120
-        btn_height = 80
+        btn_height = 90
         btn_spacing = 20
         start_x = (SCREEN_WIDTH - (cols * (btn_width + btn_spacing) - btn_spacing)) // 2
         start_y = 180
         
         self.level_buttons = []
+        mouse_pos = pygame.mouse.get_pos()
         
         for level_num in range(1, MAX_LEVELS + 1):
             col = (level_num - 1) % cols
@@ -836,8 +902,13 @@ class TowerDefenseGame:
                 "unlocked": level_num <= self.highest_unlocked_level
             })
             
+            hovered = btn_rect.collidepoint(mouse_pos)
+            
             if level_num <= self.highest_unlocked_level:
-                if level_num == self.highest_unlocked_level:
+                if hovered:
+                    pygame.draw.rect(self.screen, (0, 180, 0), btn_rect, border_radius=10)
+                    pygame.draw.rect(self.screen, GOLD, btn_rect, 3, border_radius=10)
+                elif level_num == self.highest_unlocked_level:
                     pygame.draw.rect(self.screen, GOLD, btn_rect, border_radius=10)
                     pygame.draw.rect(self.screen, (200, 150, 0), btn_rect, 4, border_radius=10)
                 else:
@@ -847,8 +918,35 @@ class TowerDefenseGame:
                 pygame.draw.rect(self.screen, WHITE, btn_rect, 1, border_radius=10)
                 
                 level_text = self.font.render(str(level_num), True, WHITE)
-                level_text_rect = level_text.get_rect(center=(btn_x + btn_width // 2, btn_y + btn_height // 2))
+                level_text_rect = level_text.get_rect(center=(btn_x + btn_width // 2, btn_y + 25))
                 self.screen.blit(level_text, level_text_rect)
+                
+                stars = self.get_level_stars(level_num)
+                star_size = 16
+                star_y = btn_y + btn_height - 20
+                
+                for i in range(3):
+                    star_x = btn_x + 20 + i * 40
+                    if i < stars:
+                        pygame.draw.polygon(self.screen, GOLD, [
+                            (star_x, star_y - star_size // 2),
+                            (star_x + star_size // 4, star_y),
+                            (star_x, star_y + star_size // 2),
+                            (star_x - star_size // 4, star_y)
+                        ])
+                        pygame.draw.polygon(self.screen, (200, 150, 0), [
+                            (star_x, star_y - star_size // 2 + 2),
+                            (star_x + star_size // 6, star_y),
+                            (star_x, star_y + star_size // 2 - 2),
+                            (star_x - star_size // 6, star_y)
+                        ])
+                    else:
+                        pygame.draw.polygon(self.screen, GRAY, [
+                            (star_x, star_y - star_size // 2),
+                            (star_x + star_size // 4, star_y),
+                            (star_x, star_y + star_size // 2),
+                            (star_x - star_size // 4, star_y)
+                        ], 2)
             else:
                 pygame.draw.rect(self.screen, DARK_GRAY, btn_rect, border_radius=10)
                 pygame.draw.rect(self.screen, GRAY, btn_rect, 2, border_radius=10)
@@ -858,8 +956,15 @@ class TowerDefenseGame:
                 self.screen.blit(lock_text, lock_text_rect)
         
         back_rect = pygame.Rect(SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT - 100, 200, 60)
-        pygame.draw.rect(self.screen, BLUE, back_rect, border_radius=10)
-        pygame.draw.rect(self.screen, WHITE, back_rect, 2, border_radius=10)
+        back_hovered = back_rect.collidepoint(mouse_pos)
+        
+        if back_hovered:
+            pygame.draw.rect(self.screen, (50, 100, 255), back_rect, border_radius=10)
+            pygame.draw.rect(self.screen, GOLD, back_rect, 3, border_radius=10)
+        else:
+            pygame.draw.rect(self.screen, BLUE, back_rect, border_radius=10)
+            pygame.draw.rect(self.screen, WHITE, back_rect, 2, border_radius=10)
+        
         back_text = self.font.render("返回", True, WHITE)
         back_text_rect = back_text.get_rect(center=back_rect.center)
         self.screen.blit(back_text, back_text_rect)
