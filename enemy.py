@@ -95,32 +95,151 @@ class Enemy:
             self.reached_end = True
     
     def draw(self, screen):
-        pygame.draw.circle(screen, self.color, (int(self.x), int(self.y)), self.size)
+        current_time = pygame.time.get_ticks()
+        x = int(self.x)
+        y = int(self.y)
+        size = self.size
+        
+        if self.enemy_type == "basic":
+            pygame.draw.circle(screen, self.color, (x, y), size)
+            pygame.draw.circle(screen, BLACK, (x - size // 3, y - size // 4), size // 5)
+            pygame.draw.circle(screen, BLACK, (x + size // 3, y - size // 4), size // 5)
+            pygame.draw.circle(screen, WHITE, (x - size // 3 + 1, y - size // 4 - 1), size // 8)
+            pygame.draw.circle(screen, WHITE, (x + size // 3 + 1, y - size // 4 - 1), size // 8)
+            pygame.draw.arc(screen, BLACK, (x - size // 2, y, size, size // 2), 0, math.pi, 2)
+        
+        elif self.enemy_type == "fast":
+            pygame.draw.polygon(screen, self.color, [
+                (x, y - size),
+                (x + size, y + size // 2),
+                (x - size, y + size // 2)
+            ])
+            pygame.draw.circle(screen, BLACK, (x, y), size // 4)
+            for i in range(3):
+                offset = int(math.sin(current_time / 100 + i) * 3)
+                pygame.draw.line(screen, YELLOW, 
+                               (x - size + offset, y + size // 4),
+                               (x - size - 8 + offset, y + size // 4), 2)
+        
+        elif self.enemy_type == "tank":
+            pygame.draw.rect(screen, self.color, (x - size, y - size, size * 2, size * 2), border_radius=5)
+            pygame.draw.rect(screen, BLACK, (x - size, y - size, size * 2, size * 2), 3, border_radius=5)
+            pygame.draw.line(screen, BLACK, (x - size, y), (x + size, y), 2)
+            pygame.draw.line(screen, BLACK, (x, y - size), (x, y + size), 2)
+            pygame.draw.rect(screen, (80, 80, 100), (x - size // 2, y - size - 8, size, size // 2), border_radius=3)
+        
+        elif self.enemy_type == "fire":
+            pygame.draw.circle(screen, self.color, (x, y), size)
+            for i in range(5):
+                angle = i * 72 + current_time / 20
+                flame_x = int(x + math.cos(math.radians(angle)) * (size + 5))
+                flame_y = int(y + math.sin(math.radians(angle)) * (size + 5))
+                pygame.draw.circle(screen, ORANGE, (flame_x, flame_y), size // 3)
+                pygame.draw.circle(screen, YELLOW, (flame_x, flame_y), size // 5)
+            pygame.draw.circle(screen, BLACK, (x - size // 3, y - size // 4), size // 5)
+            pygame.draw.circle(screen, BLACK, (x + size // 3, y - size // 4), size // 5)
+        
+        elif self.enemy_type == "water":
+            pygame.draw.circle(screen, self.color, (x, y), size)
+            wave_offset = math.sin(current_time / 200) * 3
+            pygame.draw.circle(screen, (100, 200, 255), (x, y + wave_offset), size - 3)
+            pygame.draw.circle(screen, (150, 220, 255), (x + size // 3, y - size // 3), size // 4)
+            pygame.draw.circle(screen, (200, 240, 255), (x - size // 3, y + size // 4), size // 5)
+            pygame.draw.circle(screen, WHITE, (x + size // 4, y - size // 4), size // 6)
+        
+        elif self.enemy_type == "earth":
+            pygame.draw.rect(screen, self.color, (x - size, y - size, size * 2, size * 2), border_radius=3)
+            pygame.draw.rect(screen, (80, 50, 20), (x - size + 3, y - size + 3, size * 2 - 6, size * 2 - 6), border_radius=3)
+            for i in range(3):
+                rock_x = x - size // 2 + i * size // 2
+                rock_y = y + size // 2 - i * size // 4
+                pygame.draw.circle(screen, (101, 67, 33), (rock_x, rock_y), size // 4)
+            pygame.draw.circle(screen, RED, (x - size // 3, y - size // 4), size // 5)
+            pygame.draw.circle(screen, RED, (x + size // 3, y - size // 4), size // 5)
+        
+        elif self.enemy_type == "air":
+            float_offset = math.sin(current_time / 150) * 5
+            pygame.draw.circle(screen, self.color, (x, y + float_offset), size)
+            pygame.draw.circle(screen, (200, 255, 255), (x, y + float_offset), size - 4)
+            for i in range(4):
+                angle = i * 90 + current_time / 30
+                spark_x = int(x + math.cos(math.radians(angle)) * (size + 3))
+                spark_y = int(y + float_offset + math.sin(math.radians(angle)) * (size + 3))
+                pygame.draw.circle(screen, YELLOW, (spark_x, spark_y), size // 6)
+            pygame.draw.circle(screen, (0, 100, 100), (x - size // 4, y + float_offset - size // 4), size // 6)
+            pygame.draw.circle(screen, (0, 100, 100), (x + size // 4, y + float_offset - size // 4), size // 6)
+        
+        elif self.enemy_type == "boss":
+            pulse_size = size + int(math.sin(current_time / 200) * 5)
+            pygame.draw.circle(screen, (200, 100, 0), (x, y), pulse_size + 10)
+            pygame.draw.circle(screen, self.color, (x, y), pulse_size)
+            pygame.draw.circle(screen, (200, 80, 0), (x, y), pulse_size - 10)
+            
+            pygame.draw.polygon(screen, (150, 50, 0), [
+                (x - size, y - size),
+                (x - size // 2, y - size - 15),
+                (x, y - size),
+                (x + size // 2, y - size - 15),
+                (x + size, y - size)
+            ])
+            
+            pygame.draw.circle(screen, RED, (x - size // 2, y - size // 4), size // 4)
+            pygame.draw.circle(screen, RED, (x + size // 2, y - size // 4), size // 4)
+            pygame.draw.circle(screen, YELLOW, (x - size // 2 + 2, y - size // 4 - 2), size // 6)
+            pygame.draw.circle(screen, YELLOW, (x + size // 2 + 2, y - size // 4 - 2), size // 6)
+            
+            mouth_width = size
+            mouth_height = size // 3
+            pygame.draw.rect(screen, BLACK, (x - mouth_width // 2, y + size // 6, mouth_width, mouth_height))
+            for i in range(5):
+                tooth_x = x - mouth_width // 2 + i * (mouth_width // 4)
+                pygame.draw.polygon(screen, WHITE, [
+                    (tooth_x, y + size // 6),
+                    (tooth_x + mouth_width // 8, y + size // 6),
+                    (tooth_x + mouth_width // 16, y + size // 6 + mouth_height // 2)
+                ])
+        
+        else:
+            pygame.draw.circle(screen, self.color, (x, y), size)
         
         if self.element:
             element_color = ELEMENT_COLORS.get(self.element, WHITE)
-            pygame.draw.circle(screen, element_color, (int(self.x), int(self.y)), self.size + 2, 2)
+            pygame.draw.circle(screen, element_color, (x, y), size + 4, 3)
         
         if self.slowed:
-            pygame.draw.circle(screen, BLUE, (int(self.x), int(self.y)), self.size + 4, 2)
+            slow_pulse = int(math.sin(current_time / 100) * 2)
+            pygame.draw.circle(screen, BLUE, (x, y), size + 8 + slow_pulse, 2)
+            ice_font = pygame.font.Font(None, size)
+            ice_text = ice_font.render("❄", True, (150, 220, 255))
+            ice_rect = ice_text.get_rect(center=(x, y - size - 15))
+            screen.blit(ice_text, ice_rect)
         
         if self.poisoned:
-            pygame.draw.circle(screen, DARK_GREEN, (int(self.x), int(self.y)), self.size + 6, 2)
+            poison_pulse = int(math.sin(current_time / 150) * 3)
+            pygame.draw.circle(screen, DARK_GREEN, (x, y), size + 12 + poison_pulse, 2)
+            for i in range(3):
+                bubble_x = x + int(math.sin(current_time / 200 + i * 2) * (size + 5))
+                bubble_y = y - size - 10 - i * 5
+                pygame.draw.circle(screen, (50, 200, 50), (bubble_x, bubble_y), 3)
         
-        bar_width = self.size * 2
-        bar_height = 4
+        bar_width = self.size * 2 + 10
+        bar_height = 6
         bar_x = int(self.x - bar_width // 2)
-        bar_y = int(self.y - self.size - 10)
+        bar_y = int(self.y - self.size - 20)
         
-        pygame.draw.rect(screen, BLACK, (bar_x, bar_y, bar_width, bar_height))
+        pygame.draw.rect(screen, (30, 30, 30), (bar_x - 1, bar_y - 1, bar_width + 2, bar_height + 2), border_radius=3)
+        pygame.draw.rect(screen, BLACK, (bar_x, bar_y, bar_width, bar_height), border_radius=3)
+        
         health_ratio = self.health / self.max_health
         if health_ratio > 0.5:
-            health_color = GREEN
+            health_color = (0, 200, 0)
         elif health_ratio > 0.25:
-            health_color = YELLOW
+            health_color = (200, 200, 0)
         else:
-            health_color = RED
-        pygame.draw.rect(screen, health_color, (bar_x, bar_y, int(bar_width * health_ratio), bar_height))
+            health_color = (200, 0, 0)
+        
+        if health_ratio > 0:
+            pygame.draw.rect(screen, health_color, (bar_x, bar_y, int(bar_width * health_ratio), bar_height), border_radius=3)
 
 
 class EnemySpawner:
