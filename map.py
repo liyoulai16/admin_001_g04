@@ -657,41 +657,53 @@ class GameMap:
         cx = x + GRID_SIZE // 2
         cy = y + GRID_SIZE // 2
         
-        trunk_width = max(size // 5, 3)
-        trunk_height = max(size // 2, 8)
+        trunk_width = max(size // 5, 4)
+        trunk_height = max(size // 2, 12)
         trunk_x = cx - trunk_width // 2
         trunk_y = cy - trunk_height // 4
         
+        shadow_offset = 3
+        pygame.draw.rect(screen, (40, 20, 10), 
+                        (trunk_x + shadow_offset, trunk_y + shadow_offset, 
+                         trunk_width, trunk_height), border_radius=2)
+        
         pygame.draw.rect(screen, TREE_TRUNK_BROWN, 
-                        (trunk_x, trunk_y, trunk_width, trunk_height))
-        pygame.draw.rect(screen, TREE_TRUNK_BROWN_LIGHT, 
-                        (trunk_x + 1, trunk_y + 1, trunk_width - 2, trunk_height - 2), border_radius=1)
+                        (trunk_x, trunk_y, trunk_width, trunk_height), border_radius=2)
         
-        canopy_radius = max(size // 2, 8)
-        canopy_y = cy - trunk_height // 2 - 5
+        trunk_highlight = (160, 110, 70)
+        pygame.draw.rect(screen, trunk_highlight, 
+                        (trunk_x + 1, trunk_y + 1, trunk_width // 3, trunk_height - 2), border_radius=1)
         
-        if variation == 0:
-            pygame.draw.circle(screen, TREE_CANOPY_GREEN, (cx, canopy_y), canopy_radius)
-            pygame.draw.circle(screen, TREE_CANOPY_GREEN_LIGHT, 
-                             (cx + 3, canopy_y - 5), canopy_radius // 2)
-        elif variation == 1:
-            points = [
-                (cx, canopy_y - canopy_radius),
-                (cx - canopy_radius, canopy_y + canopy_radius // 2),
-                (cx + canopy_radius, canopy_y + canopy_radius // 2)
-            ]
-            pygame.draw.polygon(screen, TREE_CANOPY_GREEN, points)
-            inner_points = [
-                (cx, canopy_y - canopy_radius + 5),
-                (cx - canopy_radius + 5, canopy_y + canopy_radius // 2 - 3),
-                (cx + canopy_radius - 5, canopy_y + canopy_radius // 2 - 3)
-            ]
-            pygame.draw.polygon(screen, TREE_CANOPY_GREEN_LIGHT, inner_points)
-        else:
-            small_radius = canopy_radius // 1.5
-            pygame.draw.circle(screen, TREE_CANOPY_GREEN, (cx - 6, canopy_y), int(small_radius))
-            pygame.draw.circle(screen, TREE_CANOPY_GREEN, (cx + 6, canopy_y), int(small_radius))
-            pygame.draw.circle(screen, TREE_CANOPY_GREEN_LIGHT, (cx, canopy_y - 5), int(small_radius))
+        trunk_shadow = (80, 50, 20)
+        pygame.draw.rect(screen, trunk_shadow, 
+                        (trunk_x + trunk_width - 2, trunk_y + 2, 1, trunk_height - 4))
+        
+        canopy_radius = max(size // 2, 10)
+        canopy_y = cy - trunk_height // 2 - 8
+        
+        canopy_shadow_surf = pygame.Surface((canopy_radius * 2 + 10, canopy_radius * 2 + 10), pygame.SRCALPHA)
+        pygame.draw.circle(canopy_shadow_surf, (0, 0, 0, 60), 
+                         (canopy_radius + 5, canopy_radius + 8), canopy_radius)
+        screen.blit(canopy_shadow_surf, (cx - canopy_radius - 5 + shadow_offset, canopy_y - canopy_radius - 5 + shadow_offset))
+        
+        canopy_layers = 3
+        for layer in range(canopy_layers, 0, -1):
+            layer_radius = int(canopy_radius * (1.0 - (canopy_layers - layer) * 0.2))
+            layer_y = canopy_y - (canopy_layers - layer) * 3
+            
+            if layer == canopy_layers:
+                color = TREE_CANOPY_GREEN_DARK
+            elif layer == canopy_layers - 1:
+                color = TREE_CANOPY_GREEN
+            else:
+                color = TREE_CANOPY_GREEN_LIGHT
+            
+            draw_soft_circle(screen, color, (cx, layer_y), layer_radius)
+        
+        highlight_surf = pygame.Surface((canopy_radius, canopy_radius // 2), pygame.SRCALPHA)
+        pygame.draw.ellipse(highlight_surf, (150, 220, 150, 80), 
+                          (0, 0, canopy_radius - 2, canopy_radius // 2 - 2))
+        screen.blit(highlight_surf, (cx - canopy_radius // 2 - 2, canopy_y - canopy_radius + 4))
     
     def draw_bush(self, screen, x, y, size, variation, dec=None):
         cx = x + GRID_SIZE // 2
@@ -699,14 +711,37 @@ class GameMap:
         
         colors = [BUSH_GREEN, BUSH_GREEN_LIGHT, BUSH_GREEN_DARK]
         base_color = colors[variation]
-        radius = max(size // 2, 6)
+        radius = max(size // 2, 7)
         
-        pygame.draw.circle(screen, base_color, (cx, cy), radius)
-        pygame.draw.circle(screen, lerp_color(base_color, BUSH_GREEN_LIGHT, 0.3), 
-                         (cx + 3, cy - 2), radius // 2)
+        shadow_offset = 2
+        shadow_surf = pygame.Surface((radius * 2 + 8, radius * 2 + 8), pygame.SRCALPHA)
+        pygame.draw.circle(shadow_surf, (0, 0, 0, 50), 
+                         (radius + 4, radius + 5), radius)
+        screen.blit(shadow_surf, (cx - radius - 4 + shadow_offset, cy - radius - 4 + shadow_offset))
         
-        if variation == 0:
-            pygame.draw.circle(screen, (100, 180, 100), (cx - 4, cy + 2), radius // 3)
+        bush_layers = 4
+        for layer in range(bush_layers, 0, -1):
+            layer_radius = int(radius * (1.0 - (bush_layers - layer) * 0.15))
+            layer_y = cy - (bush_layers - layer) * 2
+            
+            factor = 0.8 + (bush_layers - layer) * 0.1
+            layer_color = (
+                min(int(base_color[0] * factor), 255),
+                min(int(base_color[1] * factor), 255),
+                min(int(base_color[2] * factor), 255)
+            )
+            
+            draw_soft_circle(screen, layer_color, (cx, layer_y), layer_radius)
+        
+        highlight_surf = pygame.Surface((radius, radius // 2), pygame.SRCALPHA)
+        highlight_color = (
+            min(int(base_color[0] * 1.3), 255),
+            min(int(base_color[1] * 1.3), 255),
+            min(int(base_color[2] * 1.3), 255)
+        )
+        pygame.draw.ellipse(highlight_surf, highlight_color + (60,), 
+                          (0, 0, radius - 2, radius // 2 - 2))
+        screen.blit(highlight_surf, (cx - radius // 2 - 1, cy - radius + 3))
     
     def draw_rock(self, screen, x, y, size, variation, dec=None):
         cx = x + GRID_SIZE // 2
@@ -714,28 +749,33 @@ class GameMap:
         ellipse_w = size
         ellipse_h = int(size // 1.5)
         
-        if variation == 0:
-            pygame.draw.ellipse(screen, ROCK_GRAY, 
-                              (cx - ellipse_w // 2, cy - ellipse_h // 2, ellipse_w, ellipse_h))
-            pygame.draw.ellipse(screen, ROCK_GRAY_LIGHT,
-                              (cx - ellipse_w // 2 + 2, cy - ellipse_h // 2 + 2, 
-                               ellipse_w - 4, ellipse_h - 4))
-        else:
-            points = [
-                (cx, cy - size // 2),
-                (cx - size // 2, cy + size // 3),
-                (cx + size // 2, cy + size // 3)
-            ]
-            pygame.draw.polygon(screen, ROCK_GRAY, points)
-            inner_points = [
-                (cx, cy - size // 2 + 3),
-                (cx - size // 2 + 4, cy + size // 3 - 2),
-                (cx + size // 2 - 4, cy + size // 3 - 2)
-            ]
-            pygame.draw.polygon(screen, ROCK_GRAY_LIGHT, inner_points)
+        shadow_offset = 2
+        shadow_surf = pygame.Surface((ellipse_w + 8, ellipse_h + 8), pygame.SRCALPHA)
+        pygame.draw.ellipse(shadow_surf, (0, 0, 0, 60), 
+                          (4, 5, ellipse_w, ellipse_h))
+        screen.blit(shadow_surf, (cx - ellipse_w // 2 - 4 + shadow_offset, 
+                                   cy - ellipse_h // 2 - 4 + shadow_offset))
         
-        pygame.draw.circle(screen, (180, 180, 190), 
-                         (cx - size // 6, cy - size // 6), 2)
+        rock_layers = 3
+        for layer in range(rock_layers, 0, -1):
+            layer_w = int(ellipse_w * (1.0 - (rock_layers - layer) * 0.15))
+            layer_h = int(ellipse_h * (1.0 - (rock_layers - layer) * 0.1))
+            layer_y = cy - (rock_layers - layer) * 2
+            
+            if layer == rock_layers:
+                color = ROCK_GRAY_DARK
+            elif layer == rock_layers - 1:
+                color = ROCK_GRAY
+            else:
+                color = ROCK_GRAY_LIGHT
+            
+            pygame.draw.ellipse(screen, color, 
+                              (cx - layer_w // 2, cy - layer_h // 2, layer_w, layer_h))
+        
+        highlight_surf = pygame.Surface((ellipse_w // 2, ellipse_h // 2), pygame.SRCALPHA)
+        pygame.draw.ellipse(highlight_surf, (180, 180, 190, 80), 
+                          (0, 0, ellipse_w // 2 - 2, ellipse_h // 2 - 2))
+        screen.blit(highlight_surf, (cx - ellipse_w // 2 + 2, cy - ellipse_h // 2 + 2))
     
     def draw_flower(self, screen, x, y, size, variation, dec=None):
         cx = x + GRID_SIZE // 2
@@ -744,18 +784,32 @@ class GameMap:
         colors = [(255, 182, 193), (255, 255, 150), (255, 105, 180), (180, 150, 255)]
         petal_color = colors[variation % len(colors)]
         center_color = (255, 220, 100)
+        petal_radius = max(size // 4, 4)
+        
+        stem_shadow_surf = pygame.Surface((6, GRID_SIZE), pygame.SRCALPHA)
+        pygame.draw.line(stem_shadow_surf, (0, 0, 0, 40), (3, 0), (3, GRID_SIZE), 3)
+        screen.blit(stem_shadow_surf, (cx - 3 + 2, cy - 5 + 2))
         
         pygame.draw.line(screen, (50, 160, 50), (cx, cy - 5), 
-                        (cx, cy + GRID_SIZE // 2 - 2), 2)
+                        (cx, cy + GRID_SIZE // 2 - 2), 3)
+        pygame.draw.line(screen, (80, 190, 80), (cx - 1, cy - 5), 
+                        (cx - 1, cy + GRID_SIZE // 2 - 2), 1)
         
         leaf_points = [
             (cx, cy + 8),
             (cx + 8, cy + 16),
             (cx, cy + 12)
         ]
+        leaf_shadow_points = [
+            (cx + 1, cy + 9),
+            (cx + 9, cy + 17),
+            (cx + 1, cy + 13)
+        ]
+        pygame.draw.polygon(screen, (30, 100, 30), leaf_shadow_points)
         pygame.draw.polygon(screen, (60, 150, 60), leaf_points)
+        pygame.draw.polygon(screen, (90, 180, 90), 
+                          [(cx - 1, cy + 9), (cx + 2, cy + 11), (cx - 1, cy + 11)])
         
-        petal_radius = max(size // 4, 3)
         petal_positions = [
             (cx - petal_radius // 2, cy - 7),
             (cx + petal_radius // 2, cy - 7),
@@ -763,10 +817,30 @@ class GameMap:
             (cx, cy + 2)
         ]
         
+        petal_shadow_surf = pygame.Surface((petal_radius * 2 + 4, petal_radius * 2 + 4), pygame.SRCALPHA)
         for px, py in petal_positions:
-            pygame.draw.circle(screen, petal_color, (px, py), petal_radius)
+            local_x = px - (cx - petal_radius - 2)
+            local_y = py - (cy - petal_radius - 5)
+            pygame.draw.circle(petal_shadow_surf, (0, 0, 0, 30), 
+                             (local_x + 1, local_y + 1), petal_radius)
+        screen.blit(petal_shadow_surf, (cx - petal_radius - 2, cy - petal_radius - 5))
         
-        pygame.draw.circle(screen, center_color, (cx, cy - 5), petal_radius // 2)
+        for px, py in petal_positions:
+            draw_soft_circle(screen, petal_color, (px, py), petal_radius)
+            inner_petal_color = (
+                min(int(petal_color[0] * 1.2), 255),
+                min(int(petal_color[1] * 1.2), 255),
+                min(int(petal_color[2] * 1.2), 255)
+            )
+            pygame.draw.circle(screen, inner_petal_color, (px - 1, py - 1), petal_radius // 2)
+        
+        center_shadow_surf = pygame.Surface((petal_radius + 4, petal_radius + 4), pygame.SRCALPHA)
+        pygame.draw.circle(center_shadow_surf, (0, 0, 0, 30), 
+                         (petal_radius // 2 + 2, petal_radius // 2 + 2), petal_radius // 2)
+        screen.blit(center_shadow_surf, (cx - petal_radius // 2 - 1, cy - 5 - petal_radius // 2 - 1))
+        
+        draw_soft_circle(screen, center_color, (cx, cy - 5), petal_radius // 2)
+        pygame.draw.circle(screen, (255, 240, 150), (cx - 1, cy - 6), petal_radius // 4)
     
     def draw_decoration_health_bar(self, screen, dec):
         if not dec.get("attackable", False) or dec.get("destroyed", False):
@@ -854,23 +928,55 @@ class GameMap:
     def get_path_points(self):
         return self.path_points
     
-    def draw_3d_tile(self, screen, x, y, base_color, is_path=False):
-        shadow_offset = 2
-        highlight_color = tuple(min(c + 30, 255) for c in base_color)
-        shadow_color = tuple(max(c - 30, 0) for c in base_color)
+    def draw_3d_tile(self, screen, x, y, base_color, is_path=False, is_water=False):
+        tile_height = TILE_HEIGHT
         
-        pygame.draw.rect(screen, shadow_color, (x + shadow_offset, y + shadow_offset, GRID_SIZE, GRID_SIZE))
-        pygame.draw.rect(screen, base_color, (x, y, GRID_SIZE, GRID_SIZE))
+        shadow_color = tuple(max(int(c * SIDE_COLOR_FACTOR), 0) for c in base_color)
+        highlight_color = tuple(min(int(c * HIGHLIGHT_COLOR_FACTOR), 255) for c in base_color)
+        top_color = tuple(min(int(c * TOP_COLOR_FACTOR), 255) for c in base_color)
+        
+        if is_water:
+            water_shadow = (
+                max(int(base_color[0] * 0.7), 0),
+                max(int(base_color[1] * 0.8), 0),
+                max(int(base_color[2] * 0.9), 0)
+            )
+            pygame.draw.rect(screen, water_shadow, (x + 2, y + 2, GRID_SIZE, GRID_SIZE), border_radius=2)
+        
+        pygame.draw.rect(screen, shadow_color, (x + 2, y + 2, GRID_SIZE, GRID_SIZE), border_radius=2)
+        
+        pygame.draw.rect(screen, base_color, (x, y, GRID_SIZE, GRID_SIZE), border_radius=2)
+        
+        pygame.draw.rect(screen, top_color, (x + 1, y + 1, GRID_SIZE - 2, GRID_SIZE - 2), border_radius=1)
+        
+        pygame.draw.rect(screen, highlight_color, (x + 2, y + 2, GRID_SIZE - 4, 2))
+        pygame.draw.rect(screen, highlight_color, (x + 2, y + 2, 2, GRID_SIZE - 4))
+        
+        pygame.draw.rect(screen, shadow_color, (x + 2, y + GRID_SIZE - 4, GRID_SIZE - 4, 2))
+        pygame.draw.rect(screen, shadow_color, (x + GRID_SIZE - 4, y + 2, 2, GRID_SIZE - 4))
         
         if is_path:
-            pygame.draw.rect(screen, highlight_color, (x + 2, y + 2, GRID_SIZE - 4, 3))
-            pygame.draw.rect(screen, highlight_color, (x + 2, y + 2, 3, GRID_SIZE - 4))
+            inner_color = tuple(min(int(c * 0.95), 255) for c in base_color)
+            pygame.draw.rect(screen, inner_color, (x + 4, y + 4, GRID_SIZE - 8, GRID_SIZE - 8), border_radius=2)
             
-            pygame.draw.rect(screen, shadow_color, (x + 2, y + GRID_SIZE - 5, GRID_SIZE - 4, 3))
-            pygame.draw.rect(screen, shadow_color, (x + GRID_SIZE - 5, y + 2, 3, GRID_SIZE - 4))
-        else:
-            pygame.draw.rect(screen, shadow_color, (x, y, GRID_SIZE, 1))
-            pygame.draw.rect(screen, shadow_color, (x, y, 1, GRID_SIZE))
+            inner_highlight = tuple(min(int(c * 1.05), 255) for c in base_color)
+            pygame.draw.rect(screen, inner_highlight, (x + 5, y + 5, GRID_SIZE - 10, 1), border_radius=1)
+        
+        if is_water:
+            current_time = pygame.time.get_ticks()
+            wave_offset = math.sin(current_time / 300) * 2
+            
+            wave1_surf = pygame.Surface((GRID_SIZE - 8, GRID_SIZE - 8), pygame.SRCALPHA)
+            pygame.draw.ellipse(wave1_surf, (255, 255, 255, 40), 
+                              (4 + int(wave_offset), 4 + int(wave_offset), 
+                               GRID_SIZE - 16 - int(wave_offset * 2), GRID_SIZE - 16 - int(wave_offset * 2)))
+            screen.blit(wave1_surf, (x + 4, y + 4))
+            
+            wave2_surf = pygame.Surface((GRID_SIZE - 12, GRID_SIZE - 12), pygame.SRCALPHA)
+            pygame.draw.ellipse(wave2_surf, (200, 240, 255, 30), 
+                              (2 - int(wave_offset), 2 - int(wave_offset), 
+                               GRID_SIZE - 16 + int(wave_offset), GRID_SIZE - 16 + int(wave_offset)))
+            screen.blit(wave2_surf, (x + 6, y + 6))
     
     def draw(self, screen):
         random.seed(self.current_level * 42)

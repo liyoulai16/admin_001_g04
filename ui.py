@@ -108,8 +108,15 @@ class UI:
         return tower_type in unlocked_towers
     
     def draw(self, screen):
-        pygame.draw.rect(screen, DARK_GRAY, (0, SCREEN_HEIGHT - UI_HEIGHT, SCREEN_WIDTH, UI_HEIGHT))
-        pygame.draw.rect(screen, WHITE, (0, SCREEN_HEIGHT - UI_HEIGHT, SCREEN_WIDTH, 2))
+        ui_start_y = SCREEN_HEIGHT - UI_HEIGHT
+        
+        ui_bg_shadow = pygame.Surface((SCREEN_WIDTH, UI_HEIGHT + 8), pygame.SRCALPHA)
+        pygame.draw.rect(ui_bg_shadow, (0, 0, 0, 40), 
+                        (0, 4, SCREEN_WIDTH, UI_HEIGHT))
+        screen.blit(ui_bg_shadow, (0, ui_start_y - 4))
+        
+        ui_bg_rect = pygame.Rect(0, ui_start_y, SCREEN_WIDTH, UI_HEIGHT)
+        self.draw_3d_panel(screen, ui_bg_rect, (45, 45, 55), (80, 80, 90))
         
         mouse_pos = pygame.mouse.get_pos()
         
@@ -125,34 +132,54 @@ class UI:
     def draw_hud(self, screen):
         ui_start_y = SCREEN_HEIGHT - UI_HEIGHT
         
-        pygame.draw.rect(screen, (40, 40, 50), (0, ui_start_y, SCREEN_WIDTH, 35))
-        pygame.draw.rect(screen, WHITE, (0, ui_start_y, SCREEN_WIDTH, 2))
+        hud_rect = pygame.Rect(0, ui_start_y, SCREEN_WIDTH, 38)
+        
+        hud_shadow = pygame.Surface((SCREEN_WIDTH, 40), pygame.SRCALPHA)
+        pygame.draw.rect(hud_shadow, (0, 0, 0, 50), 
+                        (0, 3, SCREEN_WIDTH, 37))
+        screen.blit(hud_shadow, (0, ui_start_y - 1))
+        
+        self.draw_3d_panel(screen, hud_rect, (35, 35, 45), (70, 70, 80))
         
         hud_font = get_chinese_font(22)
         
+        gold_icon_rect = pygame.Rect(25, ui_start_y + 4, 100, 30)
+        self.draw_3d_panel(screen, gold_icon_rect, (50, 45, 30), (80, 70, 50))
         gold_text = hud_font.render(f"金币: {self.game.gold}", True, YELLOW)
-        screen.blit(gold_text, (30, ui_start_y + 6))
+        screen.blit(gold_text, (35, ui_start_y + 9))
         
+        lives_icon_rect = pygame.Rect(175, ui_start_y + 4, 90, 30)
+        self.draw_3d_panel(screen, lives_icon_rect, (50, 30, 30), (100, 50, 50))
         lives_text = hud_font.render(f"生命: {self.game.lives}", True, RED)
-        screen.blit(lives_text, (180, ui_start_y + 6))
+        screen.blit(lives_text, (185, ui_start_y + 9))
         
         max_waves = self.game.get_max_waves_for_level()
+        wave_icon_rect = pygame.Rect(325, ui_start_y + 4, 120, 30)
+        self.draw_3d_panel(screen, wave_icon_rect, (40, 40, 55), (70, 70, 90))
         wave_text = hud_font.render(f"波次: {self.game.wave}/{max_waves}", True, WHITE)
-        screen.blit(wave_text, (330, ui_start_y + 6))
+        screen.blit(wave_text, (335, ui_start_y + 9))
         
+        level_icon_rect = pygame.Rect(475, ui_start_y + 4, 110, 30)
+        self.draw_3d_panel(screen, level_icon_rect, (30, 40, 50), (50, 80, 100))
         level_text = hud_font.render(f"关卡: {self.game.current_level}/{MAX_LEVELS}", True, CYAN)
-        screen.blit(level_text, (480, ui_start_y + 6))
+        screen.blit(level_text, (485, ui_start_y + 9))
         
+        score_icon_rect = pygame.Rect(625, ui_start_y + 4, 110, 30)
+        self.draw_3d_panel(screen, score_icon_rect, (30, 50, 30), (50, 100, 50))
         score_text = hud_font.render(f"得分: {self.game.score}", True, GREEN)
-        screen.blit(score_text, (630, ui_start_y + 6))
+        screen.blit(score_text, (635, ui_start_y + 9))
         
         if self.game.game_speed == GAME_SPEEDS["double"]:
+            speed_icon_rect = pygame.Rect(795, ui_start_y + 4, 80, 30)
+            self.draw_3d_panel(screen, speed_icon_rect, (60, 50, 20), (100, 80, 30))
             speed_text = hud_font.render("2x速度", True, YELLOW)
-            screen.blit(speed_text, (800, ui_start_y + 6))
+            screen.blit(speed_text, (805, ui_start_y + 9))
         
         if self.game.paused:
+            pause_bg_rect = pygame.Rect(SCREEN_WIDTH // 2 - 160, 40, 320, 45)
+            self.draw_3d_panel(screen, pause_bg_rect, (80, 70, 20), (140, 120, 40))
             pause_text = self.font.render("已暂停 - 按空格键继续", True, YELLOW)
-            screen.blit(pause_text, (SCREEN_WIDTH // 2 - 150, 50))
+            screen.blit(pause_text, (SCREEN_WIDTH // 2 - pause_text.get_width() // 2, 52))
     
     def draw_tower_icon(self, screen, tower_type, rect, config):
         center_x = rect.centerx
@@ -415,30 +442,71 @@ class UI:
             pygame.draw.circle(screen, WHITE,
                              (center_x, center_y), size//6)
     
-    def draw_3d_button(self, screen, rect, base_color, is_hovered, is_pressed=False):
-        shadow_offset = 2
-        highlight_color = tuple(min(c + 40, 255) for c in base_color)
-        shadow_color = tuple(max(c - 30, 0) for c in base_color)
-        
-        pygame.draw.rect(screen, (20, 20, 20), 
-                        (rect.x + shadow_offset, rect.y + shadow_offset, rect.width, rect.height), 
+    def draw_3d_panel(self, screen, rect, base_color, border_color=None):
+        shadow_offset = 4
+        panel_shadow_surf = pygame.Surface((rect.width + 8, rect.height + 8), pygame.SRCALPHA)
+        pygame.draw.rect(panel_shadow_surf, (0, 0, 0, 60), 
+                        (4 + shadow_offset, 4 + shadow_offset, rect.width, rect.height), 
                         border_radius=8)
+        screen.blit(panel_shadow_surf, (rect.x - 4, rect.y - 4))
+        
+        pygame.draw.rect(screen, base_color, rect, border_radius=8)
+        
+        highlight_color = tuple(min(c + 30, 255) for c in base_color)
+        pygame.draw.rect(screen, highlight_color, 
+                        (rect.x + 3, rect.y + 3, rect.width - 6, 4), border_radius=2)
+        pygame.draw.rect(screen, highlight_color, 
+                        (rect.x + 3, rect.y + 3, 4, rect.height - 6), border_radius=2)
+        
+        shadow_color = tuple(max(c - 20, 0) for c in base_color)
+        pygame.draw.rect(screen, shadow_color, 
+                        (rect.x + 3, rect.y + rect.height - 7, rect.width - 6, 4), border_radius=2)
+        pygame.draw.rect(screen, shadow_color, 
+                        (rect.x + rect.width - 7, rect.y + 3, 4, rect.height - 6), border_radius=2)
+        
+        if border_color:
+            pygame.draw.rect(screen, border_color, rect, 2, border_radius=8)
+    
+    def draw_3d_button(self, screen, rect, base_color, is_hovered, is_pressed=False):
+        shadow_offset = 3
+        highlight_color = tuple(min(c + 50, 255) for c in base_color)
+        shadow_color = tuple(max(c - 40, 0) for c in base_color)
+        
+        button_shadow_surf = pygame.Surface((rect.width + 6, rect.height + 6), pygame.SRCALPHA)
+        pygame.draw.rect(button_shadow_surf, (0, 0, 0, 70), 
+                        (3 + shadow_offset, 3 + shadow_offset, rect.width, rect.height), 
+                        border_radius=8)
+        screen.blit(button_shadow_surf, (rect.x - 3, rect.y - 3))
         
         if is_hovered:
-            hover_color = tuple(min(c + 20, 255) for c in base_color)
+            hover_color = tuple(min(c + 30, 255) for c in base_color)
             pygame.draw.rect(screen, hover_color, rect, border_radius=8)
         else:
             pygame.draw.rect(screen, base_color, rect, border_radius=8)
         
+        inner_offset = 2
+        inner_rect = pygame.Rect(rect.x + inner_offset, rect.y + inner_offset, 
+                                 rect.width - inner_offset * 2, rect.height - inner_offset * 2)
+        
+        if is_pressed:
+            inner_highlight = tuple(min(c + 15, 255) for c in base_color)
+            pygame.draw.rect(screen, inner_highlight, inner_rect, border_radius=6)
+        else:
+            inner_highlight = tuple(min(c + 25, 255) for c in base_color)
+            pygame.draw.rect(screen, inner_highlight, 
+                           (inner_rect.x + 2, inner_rect.y + 2, inner_rect.width - 4, 3), border_radius=1)
+            pygame.draw.rect(screen, inner_highlight, 
+                           (inner_rect.x + 2, inner_rect.y + 2, 3, inner_rect.height - 4), border_radius=1)
+        
         pygame.draw.rect(screen, highlight_color, 
-                        (rect.x + 2, rect.y + 2, rect.width - 4, 3), border_radius=2)
+                        (rect.x + 2, rect.y + 2, rect.width - 4, 4), border_radius=2)
         pygame.draw.rect(screen, highlight_color, 
-                        (rect.x + 2, rect.y + 2, 3, rect.height - 4), border_radius=2)
+                        (rect.x + 2, rect.y + 2, 4, rect.height - 4), border_radius=2)
         
         pygame.draw.rect(screen, shadow_color, 
-                        (rect.x + 2, rect.y + rect.height - 5, rect.width - 4, 3), border_radius=2)
+                        (rect.x + 2, rect.y + rect.height - 6, rect.width - 4, 4), border_radius=2)
         pygame.draw.rect(screen, shadow_color, 
-                        (rect.x + rect.width - 5, rect.y + 2, 3, rect.height - 4), border_radius=2)
+                        (rect.x + rect.width - 6, rect.y + 2, 4, rect.height - 4), border_radius=2)
     
     def draw_tower_buttons(self, screen, mouse_pos):
         unlocked_towers = self.get_unlocked_towers()
@@ -605,65 +673,75 @@ class UI:
         screen.blit(menu_text, menu_rect)
     
     def draw_tower_info(self, screen, tower, mouse_pos):
-        info_width = 250
-        info_height = 200
-        info_x = SCREEN_WIDTH - info_width - 10
-        info_y = 100
+        info_width = 260
+        info_height = 210
+        info_x = SCREEN_WIDTH - info_width - 15
+        info_y = 95
         
-        pygame.draw.rect(screen, (50, 50, 70), (info_x, info_y, info_width, info_height), border_radius=10)
-        pygame.draw.rect(screen, GOLD, (info_x, info_y, info_width, info_height), 2, border_radius=10)
+        info_rect = pygame.Rect(info_x, info_y, info_width, info_height)
+        
+        info_glow = pygame.Surface((info_width + 16, info_height + 16), pygame.SRCALPHA)
+        for glow_layer in range(3, 0, -1):
+            glow_alpha = 15 + glow_layer * 5
+            pygame.draw.rect(info_glow, (218, 165, 32) + (glow_alpha,), 
+                           (8 - glow_layer, 8 - glow_layer, 
+                            info_width + glow_layer * 2, info_height + glow_layer * 2), 
+                           border_radius=12 + glow_layer)
+        screen.blit(info_glow, (info_x - 8, info_y - 8))
+        
+        self.draw_3d_panel(screen, info_rect, (45, 45, 60), GOLD)
+        
+        inner_rect = pygame.Rect(info_x + 8, info_y + 8, info_width - 16, 35)
+        self.draw_3d_panel(screen, inner_rect, (35, 35, 50), (70, 70, 90))
         
         name_text = self.font.render(f"{tower.name} Lv.{tower.level}", True, WHITE)
-        screen.blit(name_text, (info_x + 10, info_y + 10))
+        screen.blit(name_text, (info_x + 15, info_y + 15))
+        
+        stats_rect = pygame.Rect(info_x + 8, info_y + 48, info_width - 16, 65)
+        self.draw_3d_panel(screen, stats_rect, (40, 40, 55), (70, 70, 85))
         
         damage_text = self.small_font.render(f"伤害: {tower.damage}", True, WHITE)
-        screen.blit(damage_text, (info_x + 10, info_y + 50))
+        screen.blit(damage_text, (info_x + 15, info_y + 55))
         
         range_text = self.small_font.render(f"范围: {tower.range}", True, WHITE)
-        screen.blit(range_text, (info_x + 10, info_y + 75))
+        screen.blit(range_text, (info_x + 15, info_y + 80))
         
         if tower.element:
             element_text = self.small_font.render(f"元素: {tower.element}", True, ELEMENT_COLORS[tower.element])
-            screen.blit(element_text, (info_x + 10, info_y + 100))
+            screen.blit(element_text, (info_x + 15, info_y + 105))
         
         if tower.can_upgrade():
-            upgrade_btn = pygame.Rect(info_x + 10, info_y + 120, 100, 30)
+            upgrade_btn = pygame.Rect(info_x + 12, info_y + 122, 110, 38)
             upgrade_hovered = upgrade_btn.collidepoint(mouse_pos)
             
-            if upgrade_hovered:
-                pygame.draw.rect(screen, (0, 200, 0), upgrade_btn, border_radius=5)
-            else:
-                pygame.draw.rect(screen, GREEN, upgrade_btn, border_radius=5)
+            upgrade_color = (0, 180, 0) if not upgrade_hovered else (0, 220, 0)
+            self.draw_3d_button(screen, upgrade_btn, upgrade_color, upgrade_hovered)
             
-            if upgrade_hovered:
-                pygame.draw.rect(screen, GOLD, upgrade_btn, 2, border_radius=5)
-            else:
-                pygame.draw.rect(screen, WHITE, upgrade_btn, 2, border_radius=5)
+            pygame.draw.rect(screen, GOLD if upgrade_hovered else (100, 100, 110), 
+                            upgrade_btn, 2, border_radius=8)
             
             upgrade_text = self.small_font.render(f"升级 ({tower.get_upgrade_cost()}金)", True, WHITE)
-            screen.blit(upgrade_text, (info_x + 15, info_y + 125))
+            screen.blit(upgrade_text, (info_x + 18, info_y + 130))
             self.upgrade_button = upgrade_btn
         else:
+            max_rect = pygame.Rect(info_x + 12, info_y + 122, 110, 38)
+            self.draw_3d_panel(screen, max_rect, (60, 55, 30), (100, 90, 50))
             max_text = self.small_font.render("已满级", True, YELLOW)
-            screen.blit(max_text, (info_x + 10, info_y + 125))
+            screen.blit(max_text, (info_x + 35, info_y + 130))
             self.upgrade_button = None
         
-        sell_btn = pygame.Rect(info_x + 120, info_y + 120, 100, 30)
+        sell_btn = pygame.Rect(info_x + 138, info_y + 122, 110, 38)
         sell_hovered = sell_btn.collidepoint(mouse_pos)
         
-        if sell_hovered:
-            pygame.draw.rect(screen, (200, 0, 0), sell_btn, border_radius=5)
-        else:
-            pygame.draw.rect(screen, RED, sell_btn, border_radius=5)
+        sell_color = (180, 0, 0) if not sell_hovered else (220, 0, 0)
+        self.draw_3d_button(screen, sell_btn, sell_color, sell_hovered)
         
-        if sell_hovered:
-            pygame.draw.rect(screen, GOLD, sell_btn, 2, border_radius=5)
-        else:
-            pygame.draw.rect(screen, WHITE, sell_btn, 2, border_radius=5)
+        pygame.draw.rect(screen, GOLD if sell_hovered else (100, 100, 110), 
+                        sell_btn, 2, border_radius=8)
         
         sell_value = int(TOWER_TYPES[tower.tower_type]["cost"] * 0.5)
         sell_text = self.small_font.render(f"出售 (+{sell_value}金)", True, WHITE)
-        screen.blit(sell_text, (info_x + 125, info_y + 125))
+        screen.blit(sell_text, (info_x + 143, info_y + 130))
         self.sell_button = sell_btn
     
     def handle_click(self, pos):
