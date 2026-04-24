@@ -169,10 +169,25 @@ class UI:
         score_text = hud_font.render(f"得分: {self.game.score}", True, GREEN)
         screen.blit(score_text, (635, ui_start_y + 9))
         
-        if self.game.game_speed == GAME_SPEEDS["double"]:
+        if self.game.game_speed != GAME_SPEEDS["normal"]:
             speed_icon_rect = pygame.Rect(795, ui_start_y + 4, 80, 30)
-            self.draw_3d_panel(screen, speed_icon_rect, (60, 50, 20), (100, 80, 30))
-            speed_text = hud_font.render("2x速度", True, YELLOW)
+            if self.game.game_speed == GAME_SPEEDS["double"]:
+                speed_label = "2x速度"
+                speed_color = YELLOW
+                bg_color = (60, 50, 20)
+                border_color = (100, 80, 30)
+            elif self.game.game_speed == GAME_SPEEDS["triple"]:
+                speed_label = "3x速度"
+                speed_color = ORANGE
+                bg_color = (60, 30, 20)
+                border_color = (120, 60, 40)
+            else:
+                speed_label = "4x速度"
+                speed_color = RED
+                bg_color = (60, 20, 20)
+                border_color = (140, 40, 40)
+            self.draw_3d_panel(screen, speed_icon_rect, bg_color, border_color)
+            speed_text = hud_font.render(speed_label, True, speed_color)
             screen.blit(speed_text, (805, ui_start_y + 9))
         
         if self.game.paused:
@@ -645,14 +660,22 @@ class UI:
         pause_rect = pause_text.get_rect(center=self.pause_button.center)
         screen.blit(pause_text, pause_rect)
         
-        if self.game.game_speed == GAME_SPEEDS["double"]:
-            speed_color = YELLOW if not speed_hovered else (255, 255, 100)
-            self.draw_3d_button(screen, self.speed_button, speed_color, speed_hovered)
-            speed_text = control_font.render("2倍速", True, BLACK)
-        else:
+        if self.game.game_speed == GAME_SPEEDS["normal"]:
             speed_color = PURPLE if not speed_hovered else (150, 0, 150)
             self.draw_3d_button(screen, self.speed_button, speed_color, speed_hovered)
             speed_text = control_font.render("1倍速", True, WHITE)
+        elif self.game.game_speed == GAME_SPEEDS["double"]:
+            speed_color = YELLOW if not speed_hovered else (255, 255, 100)
+            self.draw_3d_button(screen, self.speed_button, speed_color, speed_hovered)
+            speed_text = control_font.render("2倍速", True, BLACK)
+        elif self.game.game_speed == GAME_SPEEDS["triple"]:
+            speed_color = ORANGE if not speed_hovered else (255, 200, 100)
+            self.draw_3d_button(screen, self.speed_button, speed_color, speed_hovered)
+            speed_text = control_font.render("3倍速", True, BLACK)
+        else:
+            speed_color = RED if not speed_hovered else (255, 100, 100)
+            self.draw_3d_button(screen, self.speed_button, speed_color, speed_hovered)
+            speed_text = control_font.render("4倍速", True, WHITE)
         
         if speed_hovered:
             pygame.draw.rect(screen, GOLD, self.speed_button, 3, border_radius=6)
@@ -743,6 +766,105 @@ class UI:
         sell_text = self.small_font.render(f"出售 (+{sell_value}金)", True, WHITE)
         screen.blit(sell_text, (info_x + 143, info_y + 130))
         self.sell_button = sell_btn
+    
+    def draw_enemy_info(self, screen, enemy):
+        info_width = 240
+        info_height = 260
+        info_x = 15
+        info_y = 95
+        
+        info_rect = pygame.Rect(info_x, info_y, info_width, info_height)
+        
+        info_glow = pygame.Surface((info_width + 16, info_height + 16), pygame.SRCALPHA)
+        for glow_layer in range(3, 0, -1):
+            glow_alpha = 15 + glow_layer * 5
+            pygame.draw.rect(info_glow, (0, 200, 255) + (glow_alpha,), 
+                           (8 - glow_layer, 8 - glow_layer, 
+                            info_width + glow_layer * 2, info_height + glow_layer * 2), 
+                           border_radius=12 + glow_layer)
+        screen.blit(info_glow, (info_x - 8, info_y - 8))
+        
+        self.draw_3d_panel(screen, info_rect, (35, 45, 60), CYAN)
+        
+        inner_rect = pygame.Rect(info_x + 8, info_y + 8, info_width - 16, 35)
+        self.draw_3d_panel(screen, inner_rect, (30, 40, 55), (60, 80, 100))
+        
+        name_text = self.font.render(enemy.name, True, WHITE)
+        screen.blit(name_text, (info_x + 15, info_y + 15))
+        
+        stats_rect = pygame.Rect(info_x + 8, info_y + 48, info_width - 16, 120)
+        self.draw_3d_panel(screen, stats_rect, (35, 45, 55), (60, 75, 90))
+        
+        health_ratio = enemy.health / enemy.max_health
+        health_color = ELEMENT_COLORS.get(enemy.element, WHITE) if enemy.element else WHITE
+        
+        health_label = self.small_font.render("生命值:", True, WHITE)
+        screen.blit(health_label, (info_x + 15, info_y + 55))
+        
+        bar_width = info_width - 50
+        bar_height = 16
+        bar_x = info_x + 15
+        bar_y = info_y + 78
+        
+        bar_bg = pygame.Rect(bar_x, bar_y, bar_width, bar_height)
+        pygame.draw.rect(screen, (30, 30, 40), bar_bg, border_radius=4)
+        pygame.draw.rect(screen, (50, 50, 60), 
+                        (bar_x + 1, bar_y + 1, bar_width - 2, bar_height - 2), border_radius=3)
+        
+        if health_ratio > 0:
+            fill_width = int(bar_width * health_ratio)
+            if health_ratio > 0.5:
+                fill_color = (0, 200, 0)
+                fill_highlight = (50, 255, 50)
+            elif health_ratio > 0.25:
+                fill_color = (200, 200, 0)
+                fill_highlight = (255, 255, 50)
+            else:
+                fill_color = (200, 0, 0)
+                fill_highlight = (255, 50, 50)
+            
+            pygame.draw.rect(screen, fill_color, 
+                            (bar_x + 1, bar_y + 1, fill_width - 2, bar_height - 2), border_radius=3)
+            pygame.draw.rect(screen, fill_highlight, 
+                            (bar_x + 2, bar_y + 2, max(0, fill_width - 4), 2), border_radius=1)
+        
+        health_text = self.small_font.render(f"{int(enemy.health)}/{enemy.max_health}", True, WHITE)
+        health_text_rect = health_text.get_rect(center=bar_bg.center)
+        screen.blit(health_text, health_text_rect)
+        
+        speed_text = self.small_font.render(f"移动速度: {enemy.speed}", True, WHITE)
+        screen.blit(speed_text, (info_x + 15, info_y + 100))
+        
+        gold_text = self.small_font.render(f"击杀奖励: {enemy.gold} 金", True, YELLOW)
+        screen.blit(gold_text, (info_x + 15, info_y + 125))
+        
+        if enemy.element:
+            element_rect = pygame.Rect(info_x + 8, info_y + 173, info_width - 16, 35)
+            self.draw_3d_panel(screen, element_rect, (40, 35, 55), (70, 60, 85))
+            
+            element_name = {
+                "fire": "火元素",
+                "water": "水元素",
+                "earth": "土元素",
+                "air": "风元素"
+            }.get(enemy.element, enemy.element)
+            
+            element_text = self.small_font.render(f"元素属性: {element_name}", True, ELEMENT_COLORS[enemy.element])
+            screen.blit(element_text, (info_x + 15, info_y + 180))
+        
+        if enemy.slowed or enemy.poisoned:
+            status_rect = pygame.Rect(info_x + 8, info_y + 213 if enemy.element else info_y + 173, 
+                                     info_width - 16, 35)
+            self.draw_3d_panel(screen, status_rect, (45, 35, 55), (75, 60, 85))
+            
+            status_texts = []
+            if enemy.slowed:
+                status_texts.append("❄ 减速中")
+            if enemy.poisoned:
+                status_texts.append("☠ 中毒中")
+            
+            status_text = self.small_font.render(" ".join(status_texts), True, (200, 200, 200))
+            screen.blit(status_text, (info_x + 15, info_y + 220 if enemy.element else info_y + 180))
     
     def handle_click(self, pos):
         for btn in self.tower_buttons:

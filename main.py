@@ -77,6 +77,9 @@ class TowerDefenseGame:
         # 玩家指定的攻击目标敌人
         self.targeted_enemy = None
         
+        # 查看属性的敌人（右键点击）
+        self.inspected_enemy = None
+        
         # 加载保存的进度
         self.load_progress()
     
@@ -309,10 +312,15 @@ class TowerDefenseGame:
         self.game_state = LEVEL_COMPLETE
     
     def toggle_game_speed(self):
-        if self.game_speed == GAME_SPEEDS["normal"]:
-            self.game_speed = GAME_SPEEDS["double"]
-        else:
-            self.game_speed = GAME_SPEEDS["normal"]
+        speed_order = [
+            GAME_SPEEDS["normal"],
+            GAME_SPEEDS["double"],
+            GAME_SPEEDS["triple"],
+            GAME_SPEEDS["quad"]
+        ]
+        current_index = speed_order.index(self.game_speed)
+        next_index = (current_index + 1) % len(speed_order)
+        self.game_speed = speed_order[next_index]
     
     def return_to_menu(self):
         self.game_state = MENU
@@ -440,6 +448,9 @@ class TowerDefenseGame:
         # 绘制塔
         self.tower_manager.draw(self.screen)
         
+        # 绘制流星效果
+        self.skill_manager.draw_meteors(self.screen)
+        
         # 绘制选中敌人的视觉效果
         if self.targeted_enemy and self.targeted_enemy.health > 0:
             current_time = pygame.time.get_ticks()
@@ -466,8 +477,29 @@ class TowerDefenseGame:
                 if tower_dist <= tower.range:
                     pygame.draw.circle(self.screen, (255, 50, 50), (tower.x, tower.y), tower.range, 2)
         
+        # 绘制查看属性敌人的高亮效果
+        if self.inspected_enemy and self.inspected_enemy.health > 0:
+            current_time = pygame.time.get_ticks()
+            inspect_x = int(self.inspected_enemy.x)
+            inspect_y = int(self.inspected_enemy.y)
+            inspect_size = self.inspected_enemy.size
+            
+            pulse = int(math.sin(current_time / 300) * 8)
+            inspect_radius = inspect_size + 20 + pulse
+            
+            inspect_glow = pygame.Surface((inspect_radius * 2 + 20, inspect_radius * 2 + 20), pygame.SRCALPHA)
+            pygame.draw.circle(inspect_glow, CYAN + (25,), 
+                             (inspect_radius + 10, inspect_radius + 10), inspect_radius, 3)
+            pygame.draw.circle(inspect_glow, (100, 255, 255) + (15,), 
+                             (inspect_radius + 10, inspect_radius + 10), inspect_radius - 5)
+            self.screen.blit(inspect_glow, (inspect_x - inspect_radius - 10, inspect_y - inspect_radius - 10))
+        
         # 绘制UI
         self.ui.draw(self.screen)
+        
+        # 绘制敌人属性面板
+        if self.inspected_enemy and self.inspected_enemy.health > 0:
+            self.ui.draw_enemy_info(self.screen, self.inspected_enemy)
         
         # 绘制选中状态
         if self.selected_tower_type:
@@ -1273,6 +1305,25 @@ class TowerDefenseGame:
         self.selected_tower_type = None
         self.selected_trap_type = None
     
+    def handle_right_click(self, pos):
+        if pos[1] >= SCREEN_HEIGHT - UI_HEIGHT:
+            return
+        
+        clicked_enemy = None
+        for enemy in self.enemy_spawner.enemies:
+            enemy_dist = math.sqrt((enemy.x - pos[0]) ** 2 + (enemy.y - pos[1]) ** 2)
+            if enemy_dist <= enemy.size + 5:
+                clicked_enemy = enemy
+                break
+        
+        if clicked_enemy:
+            if self.inspected_enemy == clicked_enemy:
+                self.inspected_enemy = None
+            else:
+                self.inspected_enemy = clicked_enemy
+        else:
+            self.inspected_enemy = None
+    
     def handle_level_complete_click(self, pos):
         if hasattr(self, 'level_complete_next_button') and self.level_complete_next_button:
             if self.level_complete_next_button.collidepoint(pos):
@@ -1293,16 +1344,20 @@ class TowerDefenseGame:
                     pygame.quit()
                     sys.exit()
                 elif event.type == pygame.MOUSEBUTTONDOWN:
-                    if self.game_state == MENU:
-                        self.handle_menu_click(event.pos)
-                    elif self.game_state == LEVEL_SELECT:
-                        self.handle_level_select_click(event.pos)
-                    elif self.game_state == PLAYING:
-                        self.handle_playing_click(event.pos)
-                    elif self.game_state == LEVEL_COMPLETE:
-                        self.handle_level_complete_click(event.pos)
-                    elif self.game_state in [GAME_OVER, VICTORY]:
-                        self.handle_game_over_click(event.pos)
+                    if event.button == 1:
+                        if self.game_state == MENU:
+                            self.handle_menu_click(event.pos)
+                        elif self.game_state == LEVEL_SELECT:
+                            self.handle_level_select_click(event.pos)
+                        elif self.game_state == PLAYING:
+                            self.handle_playing_click(event.pos)
+                        elif self.game_state == LEVEL_COMPLETE:
+                            self.handle_level_complete_click(event.pos)
+                        elif self.game_state in [GAME_OVER, VICTORY]:
+                            self.handle_game_over_click(event.pos)
+                    elif event.button == 3:
+                        if self.game_state == PLAYING:
+                            self.handle_right_click(event.pos)
                 elif event.type == pygame.KEYDOWN:
                     if self.game_state == PLAYING:
                         if event.key == pygame.K_SPACE:

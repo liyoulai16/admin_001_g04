@@ -404,22 +404,26 @@ class Tower:
         
         if self.uses_projectiles() and tower_manager:
             if self.tower_type == "multi":
-                targets_in_range = []
-                for enemy in enemies:
-                    if enemy.health > 0:
-                        distance = math.sqrt((enemy.x - self.x) ** 2 + (enemy.y - self.y) ** 2)
-                        if distance <= self.range:
-                            targets_in_range.append((enemy, enemy.current_path_index))
-                
-                targets_in_range.sort(key=lambda x: x[1], reverse=True)
-                selected_targets = [t[0] for t in targets_in_range[:self.arrow_count]]
-                
-                for target in selected_targets:
-                    tower_manager.create_projectile(self, target)
+                if hasattr(self, 'is_target_decoration') and self.is_target_decoration and self.target:
+                    tower_manager.create_projectile(self, self.target)
+                else:
+                    targets_in_range = []
+                    for enemy in enemies:
+                        if enemy.health > 0:
+                            distance = math.sqrt((enemy.x - self.x) ** 2 + (enemy.y - self.y) ** 2)
+                            if distance <= self.range:
+                                targets_in_range.append((enemy, enemy.current_path_index))
+                    
+                    targets_in_range.sort(key=lambda x: x[1], reverse=True)
+                    selected_targets = [t[0] for t in targets_in_range[:self.arrow_count]]
+                    
+                    for target in selected_targets:
+                        tower_manager.create_projectile(self, target)
             else:
                 tower_manager.create_projectile(self, self.target)
             
-            return {"enemies": [], "is_decoration": False, "projectile_created": True}
+            is_dec = hasattr(self, 'is_target_decoration') and self.is_target_decoration
+            return {"enemies": [], "is_decoration": is_dec, "projectile_created": True}
         
         if hasattr(self, 'is_target_decoration') and self.is_target_decoration:
             dec_grid_x = self.target["grid_x"]

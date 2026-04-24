@@ -195,7 +195,9 @@ STAR_RATINGS = {
 # 游戏速度配置
 GAME_SPEEDS = {
     "normal": 1.0,
-    "double": 2.0
+    "double": 2.0,
+    "triple": 3.0,
+    "quad": 4.0
 }
 DEFAULT_SPEED = 1.0
 
