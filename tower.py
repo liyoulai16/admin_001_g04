@@ -27,6 +27,10 @@ class Projectile:
         
         self.angle = 0
         self.update_angle()
+        
+        self.trail = []
+        self.trail_max_length = 8
+        self.creation_time = pygame.time.get_ticks()
     
     def is_decoration_target(self):
         return isinstance(self.target, dict) and "grid_x" in self.target and "grid_y" in self.target
@@ -74,6 +78,10 @@ class Projectile:
             self.active = False
             return self.apply_damage(current_time)
         
+        self.trail.append((self.x, self.y, self.angle))
+        if len(self.trail) > self.trail_max_length:
+            self.trail.pop(0)
+        
         self.x += (dx / distance) * self.speed
         self.y += (dy / distance) * self.speed
         self.angle = math.atan2(dy, dx)
@@ -110,67 +118,185 @@ class Projectile:
         
         current_time = pygame.time.get_ticks()
         
+        if self.trail:
+            trail_length = len(self.trail)
+            for i, (tx, ty, tangle) in enumerate(self.trail):
+                alpha = int(20 + (i / trail_length) * 60)
+                tail_size = int(3 + (i / trail_length) * 3)
+                
+                if self.tower_type in ["arrow", "multi"]:
+                    tail_color = (180, 100, 50) if self.tower_type == "arrow" else (200, 170, 0)
+                    tail_surf = pygame.Surface((tail_size * 2 + 4, tail_size * 2 + 4), pygame.SRCALPHA)
+                    pygame.draw.circle(tail_surf, tail_color + (alpha,), 
+                                     (tail_size + 2, tail_size + 2), tail_size)
+                    screen.blit(tail_surf, (tx - tail_size - 2, ty - tail_size - 2))
+                elif self.tower_type == "cannon":
+                    tail_surf = pygame.Surface((tail_size * 3 + 4, tail_size * 3 + 4), pygame.SRCALPHA)
+                    pygame.draw.circle(tail_surf, (100, 100, 100) + (alpha,), 
+                                     (tail_size * 1.5 + 2, tail_size * 1.5 + 2), tail_size * 1.5)
+                    screen.blit(tail_surf, (tx - tail_size * 1.5 - 2, ty - tail_size * 1.5 - 2))
+                else:
+                    element_color = ELEMENT_COLORS.get(self.element, WHITE)
+                    tail_surf = pygame.Surface((tail_size * 2 + 4, tail_size * 2 + 4), pygame.SRCALPHA)
+                    pygame.draw.circle(tail_surf, element_color + (alpha,), 
+                                     (tail_size + 2, tail_size + 2), tail_size)
+                    screen.blit(tail_surf, (tx - tail_size - 2, ty - tail_size - 2))
+        
         if self.tower_type == "arrow":
-            arrow_length = 20
-            arrow_head_size = 8
+            arrow_length = 22
+            arrow_head_size = 9
             
             arrow_end_x = self.x + arrow_length * math.cos(self.angle)
             arrow_end_y = self.y + arrow_length * math.sin(self.angle)
             
-            pygame.draw.line(screen, BROWN, (self.x, self.y), (arrow_end_x, arrow_end_y), 3)
+            glow_surf = pygame.Surface((arrow_length + 20, arrow_length + 20), pygame.SRCALPHA)
+            glow_cx = arrow_length // 2 + 10
+            glow_cy = arrow_length // 2 + 10
+            for glow_layer in range(3, 0, -1):
+                glow_radius = 8 + glow_layer * 3
+                glow_alpha = 10 + glow_layer * 5
+                pygame.draw.circle(glow_surf, (200, 150, 80) + (glow_alpha,), 
+                                 (glow_cx, glow_cy), glow_radius)
+            screen.blit(glow_surf, (self.x - glow_cx, self.y - glow_cy))
+            
+            shadow_offset = 2
+            pygame.draw.line(screen, (80, 40, 20), 
+                           (self.x + shadow_offset, self.y + shadow_offset), 
+                           (arrow_end_x + shadow_offset, arrow_end_y + shadow_offset), 4)
+            
+            pygame.draw.line(screen, (140, 70, 30), 
+                           (self.x, self.y), (arrow_end_x, arrow_end_y), 4)
+            pygame.draw.line(screen, (180, 100, 50), 
+                           (self.x, self.y), (arrow_end_x, arrow_end_y), 3)
+            pygame.draw.line(screen, (220, 140, 80), 
+                           (self.x, self.y), (arrow_end_x, arrow_end_y), 1)
             
             left_x = arrow_end_x - arrow_head_size * math.cos(self.angle - 0.5)
             left_y = arrow_end_y - arrow_head_size * math.sin(self.angle - 0.5)
             right_x = arrow_end_x - arrow_head_size * math.cos(self.angle + 0.5)
             right_y = arrow_end_y - arrow_head_size * math.sin(self.angle + 0.5)
             
+            pygame.draw.polygon(screen, (100, 60, 30), [
+                (arrow_end_x + shadow_offset, arrow_end_y + shadow_offset),
+                (left_x + shadow_offset, left_y + shadow_offset),
+                (right_x + shadow_offset, right_y + shadow_offset)
+            ])
             pygame.draw.polygon(screen, (180, 100, 50), [
                 (arrow_end_x, arrow_end_y),
                 (left_x, left_y),
                 (right_x, right_y)
             ])
-            
-            pygame.draw.polygon(screen, WHITE, [
-                (self.x, self.y),
-                (self.x - 6 * math.cos(self.angle - 1.0), self.y - 6 * math.sin(self.angle - 1.0)),
-                (self.x - 6 * math.cos(self.angle + 1.0), self.y - 6 * math.sin(self.angle + 1.0))
+            pygame.draw.polygon(screen, (220, 150, 90), [
+                (arrow_end_x - 1, arrow_end_y - 1),
+                (left_x + 1, left_y - 1),
+                (right_x - 1, right_y + 1)
             ])
+            
+            feather_points = [
+                (self.x, self.y),
+                (self.x - 8 * math.cos(self.angle - 1.0), self.y - 8 * math.sin(self.angle - 1.0)),
+                (self.x - 8 * math.cos(self.angle + 1.0), self.y - 8 * math.sin(self.angle + 1.0))
+            ]
+            pygame.draw.polygon(screen, (200, 180, 150), feather_points)
+            pygame.draw.polygon(screen, (255, 255, 240), 
+                              [(self.x - 1, self.y - 1),
+                               (self.x - 6 * math.cos(self.angle - 1.0) - 1, 
+                                self.y - 6 * math.sin(self.angle - 1.0) - 1),
+                               (self.x - 6 * math.cos(self.angle + 1.0) - 1, 
+                                self.y - 6 * math.sin(self.angle + 1.0) + 1)])
         
         elif self.tower_type == "multi":
-            arrow_length = 16
-            arrow_head_size = 6
+            arrow_length = 18
+            arrow_head_size = 7
             
             arrow_end_x = self.x + arrow_length * math.cos(self.angle)
             arrow_end_y = self.y + arrow_length * math.sin(self.angle)
             
-            pygame.draw.line(screen, GOLD, (self.x, self.y), (arrow_end_x, arrow_end_y), 2)
+            glow_surf = pygame.Surface((40, 40), pygame.SRCALPHA)
+            for glow_layer in range(3, 0, -1):
+                glow_radius = 6 + glow_layer * 2
+                glow_alpha = 15 + glow_layer * 8
+                pygame.draw.circle(glow_surf, (255, 220, 50) + (glow_alpha,), 
+                                 (20, 20), glow_radius)
+            screen.blit(glow_surf, (self.x - 20, self.y - 20))
+            
+            pygame.draw.line(screen, (100, 80, 0), 
+                           (self.x, self.y), (arrow_end_x, arrow_end_y), 3)
+            pygame.draw.line(screen, GOLD, 
+                           (self.x, self.y), (arrow_end_x, arrow_end_y), 2)
+            pygame.draw.line(screen, (255, 240, 150), 
+                           (self.x, self.y), (arrow_end_x, arrow_end_y), 1)
             
             left_x = arrow_end_x - arrow_head_size * math.cos(self.angle - 0.5)
             left_y = arrow_end_y - arrow_head_size * math.sin(self.angle - 0.5)
             right_x = arrow_end_x - arrow_head_size * math.cos(self.angle + 0.5)
             right_y = arrow_end_y - arrow_head_size * math.sin(self.angle + 0.5)
             
-            pygame.draw.polygon(screen, (200, 170, 0), [
+            pygame.draw.polygon(screen, (150, 120, 0), [
                 (arrow_end_x, arrow_end_y),
                 (left_x, left_y),
                 (right_x, right_y)
             ])
+            pygame.draw.polygon(screen, (255, 220, 50), 
+                              [(arrow_end_x - 1, arrow_end_y - 1),
+                               (left_x + 1, left_y - 1),
+                               (right_x - 1, right_y + 1)])
         
         elif self.tower_type == "cannon":
-            ball_size = 8
-            pygame.draw.circle(screen, BLACK, (int(self.x), int(self.y)), ball_size)
-            pygame.draw.circle(screen, (80, 80, 80), (int(self.x), int(self.y)), ball_size - 2)
+            ball_size = 9
             
-            smoke_offset = int(current_time / 100) % 3
-            for i in range(3):
-                smoke_x = int(self.x - 15 * math.cos(self.angle) - i * 5)
-                smoke_y = int(self.y - 15 * math.sin(self.angle) - i * 3)
-                smoke_size = 3 + i
-                pygame.draw.circle(screen, GRAY, (smoke_x, smoke_y), smoke_size)
-                pygame.draw.circle(screen, (150, 150, 150), (smoke_x, smoke_y), smoke_size - 1)
+            glow_surf = pygame.Surface((ball_size * 6, ball_size * 6), pygame.SRCALPHA)
+            for glow_layer in range(4, 0, -1):
+                glow_radius = ball_size + glow_layer * 3
+                glow_alpha = 10 + glow_layer * 5
+                pygame.draw.circle(glow_surf, (150, 100, 50) + (glow_alpha,), 
+                                 (ball_size * 3, ball_size * 3), glow_radius)
+            screen.blit(glow_surf, (self.x - ball_size * 3, self.y - ball_size * 3))
+            
+            pygame.draw.circle(screen, (20, 20, 20), 
+                             (int(self.x) + 2, int(self.y) + 2), ball_size + 1)
+            pygame.draw.circle(screen, (60, 60, 60), 
+                             (int(self.x), int(self.y)), ball_size)
+            pygame.draw.circle(screen, (100, 100, 100), 
+                             (int(self.x), int(self.y)), ball_size - 2)
+            pygame.draw.circle(screen, (140, 140, 140), 
+                             (int(self.x), int(self.y)), ball_size - 4)
+            pygame.draw.circle(screen, (180, 180, 180), 
+                             (int(self.x) - 1, int(self.y) - 1), ball_size - 6)
+            
+            for i in range(4):
+                smoke_x = int(self.x - 18 * math.cos(self.angle) - i * 6)
+                smoke_y = int(self.y - 18 * math.sin(self.angle) - i * 4)
+                smoke_size = 4 + i
+                smoke_alpha = 80 - i * 15
+                
+                smoke_surf = pygame.Surface((smoke_size * 2 + 4, smoke_size * 2 + 4), pygame.SRCALPHA)
+                pygame.draw.circle(smoke_surf, (80, 80, 80) + (smoke_alpha,), 
+                                 (smoke_size + 2, smoke_size + 2), smoke_size)
+                pygame.draw.circle(smoke_surf, (120, 120, 120) + (smoke_alpha + 20,), 
+                                 (smoke_size + 2, smoke_size + 2), smoke_size - 2)
+                screen.blit(smoke_surf, (smoke_x - smoke_size - 2, smoke_y - smoke_size - 2))
         
         else:
-            pygame.draw.circle(screen, WHITE, (int(self.x), int(self.y)), 5)
+            proj_size = 6
+            
+            glow_surf = pygame.Surface((proj_size * 6, proj_size * 6), pygame.SRCALPHA)
+            element_color = ELEMENT_COLORS.get(self.element, WHITE)
+            for glow_layer in range(3, 0, -1):
+                glow_radius = proj_size + glow_layer * 2
+                glow_alpha = 15 + glow_layer * 10
+                pygame.draw.circle(glow_surf, element_color + (glow_alpha,), 
+                                 (proj_size * 3, proj_size * 3), glow_radius)
+            screen.blit(glow_surf, (self.x - proj_size * 3, self.y - proj_size * 3))
+            
+            pygame.draw.circle(screen, tuple(max(c - 50, 0) for c in element_color), 
+                             (int(self.x) + 1, int(self.y) + 1), proj_size + 1)
+            pygame.draw.circle(screen, element_color, 
+                             (int(self.x), int(self.y)), proj_size)
+            pygame.draw.circle(screen, tuple(min(c + 50, 255) for c in element_color), 
+                             (int(self.x), int(self.y)), proj_size - 2)
+            pygame.draw.circle(screen, WHITE, 
+                             (int(self.x) - 1, int(self.y) - 1), proj_size - 4)
 
 
 class Tower:
@@ -591,35 +717,75 @@ class Tower:
     def draw(self, screen, is_selected=False):
         grid_x = self.grid_x * GRID_SIZE
         grid_y = self.grid_y * GRID_SIZE
+        center_x = grid_x + GRID_SIZE // 2
+        center_y = grid_y + GRID_SIZE // 2
         
-        shadow_rect = pygame.Rect(grid_x + 4, grid_y + 4, GRID_SIZE - 8, GRID_SIZE - 8)
-        pygame.draw.rect(screen, (20, 20, 20), shadow_rect, border_radius=5)
+        shadow_offset = 4
+        tower_height = 6 + self.level * 2
         
-        base_rect = pygame.Rect(grid_x + 2, grid_y + 2, GRID_SIZE - 4, GRID_SIZE - 4)
+        shadow_surf = pygame.Surface((GRID_SIZE + 10, GRID_SIZE + 10), pygame.SRCALPHA)
+        pygame.draw.ellipse(shadow_surf, (0, 0, 0, 80), 
+                          (4 + shadow_offset, 6 + shadow_offset, GRID_SIZE - 8, GRID_SIZE - 8))
+        screen.blit(shadow_surf, (grid_x - 5, grid_y - 5))
         
-        base_color = (80, 80, 80)
-        base_highlight = (120, 120, 120)
-        base_shadow = (50, 50, 50)
+        base_layers = 3
+        for layer in range(base_layers, 0, -1):
+            layer_size = GRID_SIZE - 2 - (base_layers - layer) * 4
+            layer_offset = (GRID_SIZE - layer_size) // 2
+            layer_y_offset = (base_layers - layer) * 2
+            
+            base_color = (70 - (base_layers - layer) * 10, 
+                         70 - (base_layers - layer) * 10, 
+                         70 - (base_layers - layer) * 10)
+            
+            layer_rect = pygame.Rect(grid_x + layer_offset, 
+                                    grid_y + layer_offset - layer_y_offset, 
+                                    layer_size, layer_size)
+            
+            pygame.draw.rect(screen, base_color, layer_rect, border_radius=5)
+            
+            highlight_color = (100 - (base_layers - layer) * 10, 
+                              100 - (base_layers - layer) * 10, 
+                              100 - (base_layers - layer) * 10)
+            pygame.draw.rect(screen, highlight_color, 
+                           (grid_x + layer_offset + 2, 
+                            grid_y + layer_offset - layer_y_offset + 2, 
+                            layer_size - 4, 3), border_radius=1)
+            pygame.draw.rect(screen, highlight_color, 
+                           (grid_x + layer_offset + 2, 
+                            grid_y + layer_offset - layer_y_offset + 2, 
+                            3, layer_size - 4), border_radius=1)
+            
+            shadow_color = (50 - (base_layers - layer) * 5, 
+                           50 - (base_layers - layer) * 5, 
+                           50 - (base_layers - layer) * 5)
+            pygame.draw.rect(screen, shadow_color, 
+                           (grid_x + layer_offset + 2, 
+                            grid_y + layer_offset - layer_y_offset + layer_size - 5, 
+                            layer_size - 4, 3), border_radius=1)
+            pygame.draw.rect(screen, shadow_color, 
+                           (grid_x + layer_offset + layer_size - 5, 
+                            grid_y + layer_offset - layer_y_offset + 2, 
+                            3, layer_size - 4), border_radius=1)
         
-        pygame.draw.rect(screen, base_color, base_rect, border_radius=5)
+        icon_rect = pygame.Rect(grid_x + 6, grid_y + 6, GRID_SIZE - 12, GRID_SIZE - 12)
+        pygame.draw.rect(screen, (50, 50, 55), icon_rect, border_radius=3)
         
-        pygame.draw.rect(screen, base_highlight, 
-                        (grid_x + 2, grid_y + 2, GRID_SIZE - 4, 4))
-        pygame.draw.rect(screen, base_highlight, 
-                        (grid_x + 2, grid_y + 2, 4, GRID_SIZE - 4))
-        
-        pygame.draw.rect(screen, base_shadow, 
-                        (grid_x + 2, grid_y + GRID_SIZE - 6, GRID_SIZE - 4, 4))
-        pygame.draw.rect(screen, base_shadow, 
-                        (grid_x + GRID_SIZE - 6, grid_y + 2, 4, GRID_SIZE - 4))
-        
-        inner_rect = pygame.Rect(grid_x + 4, grid_y + 4, GRID_SIZE - 8, GRID_SIZE - 8)
-        pygame.draw.rect(screen, (60, 60, 60), inner_rect)
+        inner_highlight = (70, 70, 80)
+        pygame.draw.rect(screen, inner_highlight, 
+                        (grid_x + 7, grid_y + 7, GRID_SIZE - 14, 2), border_radius=1)
+        pygame.draw.rect(screen, inner_highlight, 
+                        (grid_x + 7, grid_y + 7, 2, GRID_SIZE - 14), border_radius=1)
         
         self.draw_icon(screen)
         
         if self.element:
             element_color = ELEMENT_COLORS.get(self.element, WHITE)
+            element_glow_surf = pygame.Surface((GRID_SIZE, GRID_SIZE), pygame.SRCALPHA)
+            pygame.draw.rect(element_glow_surf, element_color + (30,), 
+                           (2, 2, GRID_SIZE - 4, GRID_SIZE - 4), border_radius=5)
+            screen.blit(element_glow_surf, (grid_x, grid_y))
+            
             pygame.draw.rect(screen, element_color,
                             (grid_x + 2, grid_y + 2, GRID_SIZE - 4, GRID_SIZE - 4), 2, border_radius=5)
         
@@ -630,6 +796,13 @@ class Tower:
             if self.level >= 5:
                 level_border_color = (255, 50, 50)
             
+            glow_size = (self.level - 1) * 3
+            glow_surf = pygame.Surface((GRID_SIZE + glow_size * 2, GRID_SIZE + glow_size * 2), pygame.SRCALPHA)
+            pygame.draw.rect(glow_surf, level_border_color + (20 + (self.level - 1) * 5,), 
+                           (glow_size, glow_size, GRID_SIZE, GRID_SIZE), 
+                           border_radius=5 + glow_size // 2)
+            screen.blit(glow_surf, (grid_x - glow_size, grid_y - glow_size))
+            
             border_offset = (self.level - 1) * 2
             pygame.draw.rect(screen, level_border_color,
                             (grid_x + 2 - border_offset, 
@@ -638,50 +811,79 @@ class Tower:
                              GRID_SIZE - 4 + border_offset * 2), 2, border_radius=5)
         
         if self.level >= 3:
-            center_x = grid_x + GRID_SIZE // 2
-            center_y = grid_y + GRID_SIZE // 2
             star_count = self.level - 2
             
             for i in range(star_count):
-                star_x = center_x - (star_count - 1) * 6 + i * 12
-                star_y = grid_y + GRID_SIZE - 6
+                star_x = center_x - (star_count - 1) * 7 + i * 14
+                star_y = grid_y + GRID_SIZE - 8
                 
-                pygame.draw.circle(screen, (0, 0, 0, 100), (star_x + 1, star_y + 1), 5)
+                star_shadow_surf = pygame.Surface((14, 14), pygame.SRCALPHA)
+                pygame.draw.circle(star_shadow_surf, (0, 0, 0, 60), (8, 8), 6)
+                screen.blit(star_shadow_surf, (star_x - 7 + 2, star_y - 7 + 2))
                 
                 if self.level >= 5:
-                    pygame.draw.circle(screen, (255, 215, 0), (star_x, star_y), 5)
-                    pygame.draw.circle(screen, (255, 255, 100), (star_x, star_y), 3)
+                    star_color = (255, 50, 50)
+                    star_highlight = (255, 100, 100)
                 else:
-                    pygame.draw.polygon(screen, GOLD, [
-                        (star_x, star_y - 5),
-                        (star_x + 3, star_y),
-                        (star_x, star_y + 5),
-                        (star_x - 3, star_y)
-                    ])
+                    star_color = GOLD
+                    star_highlight = (255, 240, 100)
+                
+                pygame.draw.polygon(screen, star_color, [
+                    (star_x, star_y - 6),
+                    (star_x + 4, star_y),
+                    (star_x, star_y + 6),
+                    (star_x - 4, star_y)
+                ])
+                pygame.draw.circle(screen, star_highlight, (star_x - 1, star_y - 2), 2)
         
         if self.level > 1:
-            font = pygame.font.Font(None, 16)
-            level_bg = pygame.Rect(grid_x, grid_y, 20, 20)
-            
-            pygame.draw.rect(screen, (20, 20, 20), level_bg, border_radius=3)
+            font = pygame.font.Font(None, 18)
+            level_bg = pygame.Rect(grid_x + 2, grid_y + 2, 22, 22)
             
             if self.level >= 5:
-                level_color = (255, 50, 50)
+                level_bg_color = (80, 20, 20)
+                level_color = (255, 80, 80)
             elif self.level >= 3:
+                level_bg_color = (80, 70, 20)
                 level_color = GOLD
             else:
+                level_bg_color = (40, 40, 50)
                 level_color = WHITE
+            
+            level_bg_shadow = pygame.Rect(level_bg.x + 1, level_bg.y + 1, 
+                                          level_bg.width, level_bg.height)
+            pygame.draw.rect(screen, (10, 10, 10), level_bg_shadow, border_radius=3)
+            pygame.draw.rect(screen, level_bg_color, level_bg, border_radius=3)
+            
+            pygame.draw.rect(screen, tuple(min(c + 20, 255) for c in level_bg_color),
+                           (level_bg.x + 1, level_bg.y + 1, level_bg.width - 2, 2), border_radius=1)
             
             level_text = font.render(str(self.level), True, level_color)
             text_rect = level_text.get_rect(center=level_bg.center)
             screen.blit(level_text, text_rect)
         
         if is_selected:
+            select_glow_surf = pygame.Surface((GRID_SIZE + 16, GRID_SIZE + 16), pygame.SRCALPHA)
+            pygame.draw.rect(select_glow_surf, YELLOW + (20,), 
+                           (8, 8, GRID_SIZE, GRID_SIZE), border_radius=8)
+            screen.blit(select_glow_surf, (grid_x - 8, grid_y - 8))
+            
             pygame.draw.rect(screen, YELLOW,
                             (grid_x, grid_y, GRID_SIZE, GRID_SIZE), 4, border_radius=5)
             
-            pygame.draw.circle(screen, YELLOW, (self.x, self.y), self.range, 3)
-            pygame.draw.circle(screen, (255, 255, 0, 100), (self.x, self.y), self.range, 1)
+            range_surf = pygame.Surface((self.range * 2, self.range * 2), pygame.SRCALPHA)
+            pygame.draw.circle(range_surf, YELLOW + (40,), 
+                              (self.range, self.range), self.range, 2)
+            pygame.draw.circle(range_surf, YELLOW + (15,), 
+                              (self.range, self.range), self.range, 1)
+            screen.blit(range_surf, (self.x - self.range, self.y - self.range))
+        
+        if is_selected:
+            pulse_surf = pygame.Surface((GRID_SIZE + 20, GRID_SIZE + 20), pygame.SRCALPHA)
+            pulse_alpha = 10 + int(5 * math.sin(pygame.time.get_ticks() / 200))
+            pygame.draw.rect(pulse_surf, (255, 255, 0) + (pulse_alpha,), 
+                           (10, 10, GRID_SIZE, GRID_SIZE), border_radius=6, width=2)
+            screen.blit(pulse_surf, (grid_x - 10, grid_y - 10))
         
         if self.target and not self.uses_projectiles():
             if hasattr(self, 'is_target_decoration') and self.is_target_decoration:
