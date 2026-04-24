@@ -74,6 +74,9 @@ class TowerDefenseGame:
         # 目标装饰物（用于让防御塔攻击资源）
         self.target_decoration = None
         
+        # 玩家指定的攻击目标敌人
+        self.targeted_enemy = None
+        
         # 加载保存的进度
         self.load_progress()
     
@@ -261,6 +264,7 @@ class TowerDefenseGame:
         self.completed_stars = 0
         self.completed_gold_bonus = 0
         self.target_decoration = None
+        self.targeted_enemy = None
     
     def get_max_waves_for_level(self):
         return LEVELS[self.current_level]["waves"]
@@ -403,13 +407,16 @@ class TowerDefenseGame:
                 self.enemy_spawner.enemies, 
                 current_time, 
                 self.target_decoration,
-                self.game_map
+                self.game_map,
+                self.targeted_enemy
             )
             if gold_earned > 0:
                 self.gold += gold_earned
                 self.score += gold_earned
             if self.target_decoration and self.target_decoration.get("destroyed", False):
                 self.target_decoration = None
+            if self.targeted_enemy and self.targeted_enemy.health <= 0:
+                self.targeted_enemy = None
         
         # 更新技能
         self.skill_manager.update(current_time, self.enemy_spawner.enemies)
@@ -432,6 +439,32 @@ class TowerDefenseGame:
         
         # 绘制塔
         self.tower_manager.draw(self.screen)
+        
+        # 绘制选中敌人的视觉效果
+        if self.targeted_enemy and self.targeted_enemy.health > 0:
+            current_time = pygame.time.get_ticks()
+            target_x = int(self.targeted_enemy.x)
+            target_y = int(self.targeted_enemy.y)
+            target_size = self.targeted_enemy.size
+            
+            pulse = int(math.sin(current_time / 200) * 5)
+            target_radius = target_size + 15 + pulse
+            
+            pygame.draw.circle(self.screen, RED, (target_x, target_y), target_radius, 3)
+            pygame.draw.circle(self.screen, (255, 100, 100), (target_x, target_y), target_radius - 5, 1)
+            
+            cross_size = 12
+            pygame.draw.line(self.screen, RED, 
+                           (target_x - cross_size, target_y - cross_size),
+                           (target_x + cross_size, target_y + cross_size), 2)
+            pygame.draw.line(self.screen, RED,
+                           (target_x + cross_size, target_y - cross_size),
+                           (target_x - cross_size, target_y + cross_size), 2)
+            
+            for tower in self.tower_manager.towers:
+                tower_dist = math.sqrt((tower.x - target_x) ** 2 + (tower.y - target_y) ** 2)
+                if tower_dist <= tower.range:
+                    pygame.draw.circle(self.screen, (255, 50, 50), (tower.x, tower.y), tower.range, 2)
         
         # 绘制UI
         self.ui.draw(self.screen)
@@ -870,43 +903,131 @@ class TowerDefenseGame:
                     self.save_progress()
                     return
     
-    def draw_level_select(self):
-        for y in range(SCREEN_HEIGHT):
-            color = (
-                int(180 + 20 * (y / SCREEN_HEIGHT)),
-                int(190 + 20 * (y / SCREEN_HEIGHT)),
-                int(200 + 20 * (y / SCREEN_HEIGHT))
-            )
-            pygame.draw.line(self.screen, color, (0, y), (SCREEN_WIDTH, y))
+    def draw_level_select_decorative_background(self):
+        current_time = pygame.time.get_ticks()
         
-        title_bg = pygame.Rect(SCREEN_WIDTH // 2 - 200, 40, 400, 70)
-        pygame.draw.rect(self.screen, (40, 40, 60), title_bg, border_radius=10)
-        pygame.draw.rect(self.screen, GOLD, title_bg, 3, border_radius=10)
+        for y in range(SCREEN_HEIGHT):
+            t = y / SCREEN_HEIGHT
+            r = int(30 + 50 * t)
+            g = int(50 + 80 * t)
+            b = int(80 + 100 * t)
+            pygame.draw.line(self.screen, (r, g, b), (0, y), (SCREEN_WIDTH, y))
+        
+        import random
+        random.seed(42)
+        
+        for _ in range(8):
+            x = random.randint(0, SCREEN_WIDTH)
+            y = random.randint(0, SCREEN_HEIGHT)
+            size = random.randint(40, 80)
+            alpha = random.randint(15, 35)
+            self.draw_level_select_tree(x, y, size, alpha)
+        
+        for _ in range(6):
+            x = random.randint(0, SCREEN_WIDTH)
+            y = random.randint(0, SCREEN_HEIGHT)
+            width = random.randint(50, 120)
+            height = random.randint(25, 45)
+            self.draw_level_select_cloud(x, y, width, height)
+        
+        for _ in range(20):
+            x = random.randint(0, SCREEN_WIDTH)
+            y = random.randint(0, SCREEN_HEIGHT)
+            twinkle = int(math.sin(current_time / 500 + x) * 127 + 128)
+            star_color = (
+                min(255, 200 + twinkle // 4),
+                min(255, 180 + twinkle // 3),
+                min(255, 150 + twinkle // 2)
+            )
+            star_size = random.randint(2, 5)
+            pygame.draw.circle(self.screen, star_color, (x, y), star_size)
+    
+    def draw_level_select_tree(self, x, y, size, alpha):
+        trunk_height = size // 3
+        trunk_width = size // 6
+        canopy_size = size
+        
+        trunk_rect = pygame.Rect(x - trunk_width // 2, y, trunk_width, trunk_height)
+        pygame.draw.rect(self.screen, (80 + alpha, 50 + alpha // 2, 30 + alpha // 2), trunk_rect)
+        
+        canopy_points = [
+            (x, y - canopy_size),
+            (x - canopy_size // 2, y),
+            (x + canopy_size // 2, y)
+        ]
+        pygame.draw.polygon(self.screen, (30 + alpha, 100 + alpha // 2, 30 + alpha // 2), canopy_points)
+    
+    def draw_level_select_cloud(self, x, y, width, height):
+        cloud_surf = pygame.Surface((width, height), pygame.SRCALPHA)
+        cloud_color = (255, 255, 255, 50)
+        pygame.draw.ellipse(cloud_surf, cloud_color, (0, 0, width, height))
+        self.screen.blit(cloud_surf, (x, y))
+    
+    def draw_fancy_star(self, screen, x, y, size, color, filled=True):
+        points = [
+            (x, y - size),
+            (x + size * 0.3, y - size * 0.3),
+            (x + size, y - size * 0.2),
+            (x + size * 0.4, y + size * 0.2),
+            (x + size * 0.6, y + size),
+            (x, y + size * 0.5),
+            (x - size * 0.6, y + size),
+            (x - size * 0.4, y + size * 0.2),
+            (x - size, y - size * 0.2),
+            (x - size * 0.3, y - size * 0.3)
+        ]
+        if filled:
+            pygame.draw.polygon(screen, color, points)
+        else:
+            pygame.draw.polygon(screen, color, points, 2)
+    
+    def draw_level_select(self):
+        self.draw_level_select_decorative_background()
+        
+        current_time = pygame.time.get_ticks()
+        
+        title_pulse = int(math.sin(current_time / 500) * 5)
+        title_bg = pygame.Rect(SCREEN_WIDTH // 2 - 230 - title_pulse, 30 - title_pulse, 460 + title_pulse * 2, 90 + title_pulse * 2)
+        title_inner = pygame.Rect(SCREEN_WIDTH // 2 - 220, 40, 440, 70)
+        
+        pygame.draw.rect(self.screen, (50, 50, 80), title_bg, border_radius=15)
+        pygame.draw.rect(self.screen, GOLD, title_bg, 4, border_radius=15)
+        pygame.draw.rect(self.screen, (30, 30, 50), title_inner, border_radius=12)
+        pygame.draw.rect(self.screen, (100, 100, 140), title_inner, 2, border_radius=12)
         
         title_text = self.font.render("选择关卡", True, GOLD)
         title_rect = title_text.get_rect(center=(SCREEN_WIDTH // 2, 75))
+        
+        title_shadow = self.font.render("选择关卡", True, (100, 80, 0))
+        self.screen.blit(title_shadow, (title_rect.x + 2, title_rect.y + 2))
         self.screen.blit(title_text, title_rect)
         
-        info_bg = pygame.Rect(SCREEN_WIDTH // 2 - 150, 120, 300, 40)
-        pygame.draw.rect(self.screen, (240, 240, 255), info_bg, border_radius=8)
-        pygame.draw.rect(self.screen, BLUE, info_bg, 2, border_radius=8)
+        info_bg = pygame.Rect(SCREEN_WIDTH // 2 - 170, 120, 340, 50)
+        info_inner = pygame.Rect(SCREEN_WIDTH // 2 - 160, 125, 320, 40)
         
-        info_text = self.small_font.render(f"已解锁至第 {self.highest_unlocked_level} 关", True, BLUE)
-        info_rect = info_text.get_rect(center=(SCREEN_WIDTH // 2, 140))
+        pygame.draw.rect(self.screen, (40, 60, 80), info_bg, border_radius=10)
+        pygame.draw.rect(self.screen, (80, 120, 160), info_inner, border_radius=8)
+        pygame.draw.rect(self.screen, WHITE, info_inner, 1, border_radius=8)
+        
+        info_text = self.small_font.render(f"已解锁至第 {self.highest_unlocked_level} 关", True, WHITE)
+        info_rect = info_text.get_rect(center=(SCREEN_WIDTH // 2, 145))
         self.screen.blit(info_text, info_rect)
         
         total_pages = (MAX_LEVELS + self.LEVELS_PER_PAGE - 1) // self.LEVELS_PER_PAGE
+        page_bg = pygame.Rect(SCREEN_WIDTH // 2 - 80, 175, 160, 35)
+        pygame.draw.rect(self.screen, (30, 30, 50), page_bg, border_radius=8)
+        pygame.draw.rect(self.screen, GOLD, page_bg, 2, border_radius=8)
+        
         page_text = self.small_font.render(f"第 {self.level_page}/{total_pages} 页", True, WHITE)
-        page_rect = page_text.get_rect(center=(SCREEN_WIDTH // 2, 170))
-        pygame.draw.rect(self.screen, (50, 50, 70), page_rect.inflate(20, 10), border_radius=5)
+        page_rect = page_text.get_rect(center=(SCREEN_WIDTH // 2, 192))
         self.screen.blit(page_text, page_rect)
         
         cols = 5
-        btn_width = 120
-        btn_height = 90
-        btn_spacing = 20
+        btn_width = 130
+        btn_height = 100
+        btn_spacing = 25
         start_x = (SCREEN_WIDTH - (cols * (btn_width + btn_spacing) - btn_spacing)) // 2
-        start_y = 200
+        start_y = 230
         
         self.level_buttons = []
         mouse_pos = pygame.mouse.get_pos()
@@ -930,78 +1051,116 @@ class TowerDefenseGame:
             })
             
             hovered = btn_rect.collidepoint(mouse_pos)
+            hover_offset = 3 if hovered else 0
             
             if level_num <= self.highest_unlocked_level:
+                shadow_rect = pygame.Rect(btn_x + 4, btn_y + 4, btn_width, btn_height)
+                pygame.draw.rect(self.screen, (0, 0, 0, 50), shadow_rect, border_radius=12)
+                
                 if hovered:
-                    pygame.draw.rect(self.screen, (0, 180, 0), btn_rect, border_radius=10)
-                    pygame.draw.rect(self.screen, GOLD, btn_rect, 3, border_radius=10)
+                    gradient_colors = [(0, 150, 0), (0, 180, 0), (0, 200, 0)]
                 elif level_num == self.highest_unlocked_level:
-                    pygame.draw.rect(self.screen, GOLD, btn_rect, border_radius=10)
-                    pygame.draw.rect(self.screen, (200, 150, 0), btn_rect, 4, border_radius=10)
+                    gradient_colors = [(200, 150, 0), (220, 180, 0), GOLD]
                 else:
-                    pygame.draw.rect(self.screen, GREEN, btn_rect, border_radius=10)
-                    pygame.draw.rect(self.screen, (0, 200, 0), btn_rect, 2, border_radius=10)
+                    stars = self.get_level_stars(level_num)
+                    if stars == 3:
+                        gradient_colors = [(180, 140, 0), (200, 160, 0), (220, 180, 0)]
+                    elif stars == 2:
+                        gradient_colors = [(140, 120, 0), (160, 140, 0), (180, 160, 0)]
+                    elif stars == 1:
+                        gradient_colors = [(80, 80, 60), (100, 100, 80), (120, 120, 100)]
+                    else:
+                        gradient_colors = [(0, 100, 0), (0, 130, 0), (0, 160, 0)]
                 
-                pygame.draw.rect(self.screen, WHITE, btn_rect, 1, border_radius=10)
+                for i, color in enumerate(gradient_colors):
+                    line_y = btn_y + i * (btn_height // 3)
+                    line_height = btn_height // 3 + 1
+                    pygame.draw.rect(self.screen, color, 
+                                   (btn_x, line_y, btn_width, line_height), 
+                                   border_radius=12 if i == 0 else 0)
                 
-                level_text = self.font.render(str(level_num), True, WHITE)
-                level_text_rect = level_text.get_rect(center=(btn_x + btn_width // 2, btn_y + 25))
+                inner_rect = pygame.Rect(btn_x + 3, btn_y + 3, btn_width - 6, btn_height - 6)
+                pygame.draw.rect(self.screen, (0, 0, 0, 30), inner_rect, 2, border_radius=10)
+                
+                if hovered:
+                    pygame.draw.rect(self.screen, GOLD, btn_rect, 3, border_radius=12)
+                elif level_num == self.highest_unlocked_level:
+                    glow_surf = pygame.Surface((btn_width + 10, btn_height + 10), pygame.SRCALPHA)
+                    glow_rect = pygame.Rect(5, 5, btn_width, btn_height)
+                    pygame.draw.rect(glow_surf, (255, 215, 0, 80), glow_rect, border_radius=12)
+                    self.screen.blit(glow_surf, (btn_x - 5, btn_y - 5))
+                    pygame.draw.rect(self.screen, GOLD, btn_rect, 2, border_radius=12)
+                
+                level_font = get_chinese_font(32)
+                if level_num < 10:
+                    display_num = str(level_num)
+                else:
+                    display_num = str(level_num)
+                
+                level_text = level_font.render(display_num, True, WHITE)
+                level_text_rect = level_text.get_rect(center=(btn_x + btn_width // 2, btn_y + 30 - hover_offset))
+                
+                text_shadow = level_font.render(display_num, True, (0, 0, 0, 100))
+                self.screen.blit(text_shadow, (level_text_rect.x + 1, level_text_rect.y + 1))
                 self.screen.blit(level_text, level_text_rect)
                 
                 stars = self.get_level_stars(level_num)
-                star_size = 16
-                star_y = btn_y + btn_height - 20
+                star_size = 14
+                star_y = btn_y + btn_height - 22
                 
                 for i in range(3):
-                    star_x = btn_x + 20 + i * 40
+                    star_x = btn_x + 25 + i * 42
                     if i < stars:
-                        pygame.draw.polygon(self.screen, GOLD, [
-                            (star_x, star_y - star_size // 2),
-                            (star_x + star_size // 4, star_y),
-                            (star_x, star_y + star_size // 2),
-                            (star_x - star_size // 4, star_y)
-                        ])
-                        pygame.draw.polygon(self.screen, (200, 150, 0), [
-                            (star_x, star_y - star_size // 2 + 2),
-                            (star_x + star_size // 6, star_y),
-                            (star_x, star_y + star_size // 2 - 2),
-                            (star_x - star_size // 6, star_y)
-                        ])
+                        self.draw_fancy_star(self.screen, star_x, star_y, star_size, GOLD, True)
+                        self.draw_fancy_star(self.screen, star_x, star_y, star_size - 3, (255, 230, 100), True)
                     else:
-                        pygame.draw.polygon(self.screen, GRAY, [
-                            (star_x, star_y - star_size // 2),
-                            (star_x + star_size // 4, star_y),
-                            (star_x, star_y + star_size // 2),
-                            (star_x - star_size // 4, star_y)
-                        ], 2)
+                        self.draw_fancy_star(self.screen, star_x, star_y, star_size, GRAY, False)
             else:
-                pygame.draw.rect(self.screen, DARK_GRAY, btn_rect, border_radius=10)
-                pygame.draw.rect(self.screen, GRAY, btn_rect, 2, border_radius=10)
+                shadow_rect = pygame.Rect(btn_x + 3, btn_y + 3, btn_width, btn_height)
+                pygame.draw.rect(self.screen, (0, 0, 0, 30), shadow_rect, border_radius=12)
                 
-                lock_text = self.font.render("🔒", True, GRAY)
-                lock_text_rect = lock_text.get_rect(center=(btn_x + btn_width // 2, btn_y + btn_height // 2))
+                pygame.draw.rect(self.screen, (50, 50, 60), btn_rect, border_radius=12)
+                pygame.draw.rect(self.screen, (80, 80, 90), btn_rect, 2, border_radius=12)
+                
+                inner_rect = pygame.Rect(btn_x + 10, btn_y + 10, btn_width - 20, btn_height - 20)
+                pygame.draw.rect(self.screen, (40, 40, 50), inner_rect, border_radius=8)
+                
+                lock_font = get_chinese_font(28)
+                lock_text = lock_font.render("🔒", True, GRAY)
+                lock_text_rect = lock_text.get_rect(center=(btn_x + btn_width // 2, btn_y + btn_height // 2 - 5))
                 self.screen.blit(lock_text, lock_text_rect)
+                
+                locked_text = self.tiny_font.render("未解锁", True, GRAY)
+                locked_rect = locked_text.get_rect(center=(btn_x + btn_width // 2, btn_y + btn_height - 18))
+                self.screen.blit(locked_text, locked_rect)
         
         self.prev_page_button = None
         self.next_page_button = None
         
-        page_btn_width = 80
-        page_btn_height = 40
-        page_btn_y = SCREEN_HEIGHT - 120
+        page_btn_width = 100
+        page_btn_height = 45
+        page_btn_y = SCREEN_HEIGHT - 130
         
         if self.level_page > 1:
-            prev_rect = pygame.Rect(SCREEN_WIDTH // 2 - 180, page_btn_y, page_btn_width, page_btn_height)
+            prev_rect = pygame.Rect(SCREEN_WIDTH // 2 - 200, page_btn_y, page_btn_width, page_btn_height)
             prev_hovered = prev_rect.collidepoint(mouse_pos)
             
+            shadow_rect = pygame.Rect(prev_rect.x + 3, prev_rect.y + 3, prev_rect.width, prev_rect.height)
+            pygame.draw.rect(self.screen, (0, 0, 0, 30), shadow_rect, border_radius=10)
+            
             if prev_hovered:
-                pygame.draw.rect(self.screen, (100, 100, 100), prev_rect, border_radius=8)
-                pygame.draw.rect(self.screen, GOLD, prev_rect, 3, border_radius=8)
+                pygame.draw.rect(self.screen, (80, 80, 100), prev_rect, border_radius=10)
+                pygame.draw.rect(self.screen, GOLD, prev_rect, 3, border_radius=10)
             else:
-                pygame.draw.rect(self.screen, GRAY, prev_rect, border_radius=8)
-                pygame.draw.rect(self.screen, WHITE, prev_rect, 2, border_radius=8)
+                pygame.draw.rect(self.screen, (60, 60, 80), prev_rect, border_radius=10)
+                pygame.draw.rect(self.screen, WHITE, prev_rect, 2, border_radius=10)
+            
+            arrow_text = self.font.render("◀", True, GOLD)
+            arrow_rect = arrow_text.get_rect(center=(prev_rect.x + 25, prev_rect.centery))
+            self.screen.blit(arrow_text, arrow_rect)
             
             prev_text = self.small_font.render("上一页", True, WHITE)
-            prev_text_rect = prev_text.get_rect(center=prev_rect.center)
+            prev_text_rect = prev_text.get_rect(center=(prev_rect.x + 65, prev_rect.centery))
             self.screen.blit(prev_text, prev_text_rect)
             self.prev_page_button = prev_rect
         
@@ -1009,30 +1168,46 @@ class TowerDefenseGame:
             next_rect = pygame.Rect(SCREEN_WIDTH // 2 + 100, page_btn_y, page_btn_width, page_btn_height)
             next_hovered = next_rect.collidepoint(mouse_pos)
             
+            shadow_rect = pygame.Rect(next_rect.x + 3, next_rect.y + 3, next_rect.width, next_rect.height)
+            pygame.draw.rect(self.screen, (0, 0, 0, 30), shadow_rect, border_radius=10)
+            
             if next_hovered:
-                pygame.draw.rect(self.screen, (100, 100, 100), next_rect, border_radius=8)
-                pygame.draw.rect(self.screen, GOLD, next_rect, 3, border_radius=8)
+                pygame.draw.rect(self.screen, (80, 80, 100), next_rect, border_radius=10)
+                pygame.draw.rect(self.screen, GOLD, next_rect, 3, border_radius=10)
             else:
-                pygame.draw.rect(self.screen, GRAY, next_rect, border_radius=8)
-                pygame.draw.rect(self.screen, WHITE, next_rect, 2, border_radius=8)
+                pygame.draw.rect(self.screen, (60, 60, 80), next_rect, border_radius=10)
+                pygame.draw.rect(self.screen, WHITE, next_rect, 2, border_radius=10)
             
             next_text = self.small_font.render("下一页", True, WHITE)
-            next_text_rect = next_text.get_rect(center=next_rect.center)
+            next_text_rect = next_text.get_rect(center=(next_rect.x + 40, next_rect.centery))
             self.screen.blit(next_text, next_text_rect)
+            
+            arrow_text = self.font.render("▶", True, GOLD)
+            arrow_rect = arrow_text.get_rect(center=(next_rect.x + 80, next_rect.centery))
+            self.screen.blit(arrow_text, arrow_rect)
             self.next_page_button = next_rect
         
-        back_rect = pygame.Rect(SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT - 60, 200, 50)
+        back_rect = pygame.Rect(SCREEN_WIDTH // 2 - 110, SCREEN_HEIGHT - 65, 220, 55)
         back_hovered = back_rect.collidepoint(mouse_pos)
         
+        shadow_rect = pygame.Rect(back_rect.x + 4, back_rect.y + 4, back_rect.width, back_rect.height)
+        pygame.draw.rect(self.screen, (0, 0, 0, 40), shadow_rect, border_radius=12)
+        
         if back_hovered:
-            pygame.draw.rect(self.screen, (50, 100, 255), back_rect, border_radius=10)
-            pygame.draw.rect(self.screen, GOLD, back_rect, 3, border_radius=10)
+            pygame.draw.rect(self.screen, (70, 120, 255), back_rect, border_radius=12)
+            pygame.draw.rect(self.screen, GOLD, back_rect, 3, border_radius=12)
         else:
-            pygame.draw.rect(self.screen, BLUE, back_rect, border_radius=10)
-            pygame.draw.rect(self.screen, WHITE, back_rect, 2, border_radius=10)
+            pygame.draw.rect(self.screen, BLUE, back_rect, border_radius=12)
+            pygame.draw.rect(self.screen, WHITE, back_rect, 2, border_radius=12)
+        
+        inner_rect = pygame.Rect(back_rect.x + 3, back_rect.y + 3, back_rect.width - 6, back_rect.height - 6)
+        pygame.draw.rect(self.screen, (0, 0, 0, 20), inner_rect, 2, border_radius=10)
         
         back_text = self.font.render("返回", True, WHITE)
         back_text_rect = back_text.get_rect(center=back_rect.center)
+        
+        text_shadow = self.font.render("返回", True, (0, 0, 0, 50))
+        self.screen.blit(text_shadow, (back_text_rect.x + 1, back_text_rect.y + 1))
         self.screen.blit(back_text, back_text_rect)
         self.back_button = back_rect
         
@@ -1114,6 +1289,7 @@ class TowerDefenseGame:
             self.selected_tower = None
             self.selected_tower_type = None
             self.selected_trap_type = None
+            self.targeted_enemy = None
             return
         
         clicked_enemy = None
@@ -1123,9 +1299,22 @@ class TowerDefenseGame:
                 clicked_enemy = enemy
                 break
         
-        if clicked_enemy and self.target_decoration:
+        if clicked_enemy:
+            if self.targeted_enemy == clicked_enemy:
+                self.targeted_enemy = None
+            else:
+                self.targeted_enemy = clicked_enemy
+            self.selected_tower = None
+            self.selected_tower_type = None
+            self.selected_trap_type = None
             self.target_decoration = None
             return
+        
+        if self.targeted_enemy:
+            self.targeted_enemy = None
+        
+        if self.target_decoration:
+            self.target_decoration = None
         
         clicked_tower = self.tower_manager.get_tower_at(grid_x, grid_y)
         if clicked_tower:

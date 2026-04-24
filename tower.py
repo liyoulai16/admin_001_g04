@@ -3,6 +3,169 @@ import math
 from config import *
 
 
+class Projectile:
+    def __init__(self, start_x, start_y, target, damage, element, tower_type, 
+                 slow_effect=None, slow_duration=None, poison_damage=0, poison_duration=0,
+                 splash_radius=0, splash_damage=0.5):
+        self.x = start_x
+        self.y = start_y
+        self.start_x = start_x
+        self.start_y = start_y
+        self.target = target
+        self.damage = damage
+        self.element = element
+        self.tower_type = tower_type
+        self.slow_effect = slow_effect
+        self.slow_duration = slow_duration
+        self.poison_damage = poison_damage
+        self.poison_duration = poison_duration
+        self.splash_radius = splash_radius
+        self.splash_damage = splash_damage
+        
+        self.speed = 15.0
+        self.active = True
+        
+        self.angle = 0
+        self.update_angle()
+    
+    def update_angle(self):
+        if hasattr(self.target, 'x') and hasattr(self.target, 'y'):
+            dx = self.target.x - self.x
+            dy = self.target.y - self.y
+            self.angle = math.atan2(dy, dx)
+        elif hasattr(self.target, 'grid_x') and hasattr(self.target, 'grid_y'):
+            target_x = self.target["grid_x"] * GRID_SIZE + GRID_SIZE // 2
+            target_y = self.target["grid_y"] * GRID_SIZE + GRID_SIZE // 2
+            dx = target_x - self.x
+            dy = target_y - self.y
+            self.angle = math.atan2(dy, dx)
+    
+    def update(self, current_time):
+        if not self.active:
+            return None
+        
+        target_x = 0
+        target_y = 0
+        
+        if hasattr(self.target, 'x') and hasattr(self.target, 'y'):
+            if self.target.health <= 0:
+                self.active = False
+                return None
+            target_x = self.target.x
+            target_y = self.target.y
+        elif hasattr(self.target, 'grid_x') and hasattr(self.target, 'grid_y'):
+            if self.target.get("destroyed", False) or self.target.get("health", 0) <= 0:
+                self.active = False
+                return None
+            target_x = self.target["grid_x"] * GRID_SIZE + GRID_SIZE // 2
+            target_y = self.target["grid_y"] * GRID_SIZE + GRID_SIZE // 2
+        
+        dx = target_x - self.x
+        dy = target_y - self.y
+        distance = math.sqrt(dx * dx + dy * dy)
+        
+        if distance < self.speed:
+            self.active = False
+            return self.apply_damage(current_time)
+        
+        self.x += (dx / distance) * self.speed
+        self.y += (dy / distance) * self.speed
+        self.angle = math.atan2(dy, dx)
+        
+        return None
+    
+    def apply_damage(self, current_time):
+        result = {"enemies": [], "gold_earned": 0, "is_decoration": False}
+        
+        if hasattr(self.target, 'take_damage'):
+            self.target.take_damage(self.damage, self.element)
+            result["enemies"].append(self.target)
+            
+            if self.slow_effect and self.slow_duration:
+                self.target.apply_slow(self.slow_effect, self.slow_duration, current_time)
+            
+            if self.poison_damage > 0 and self.poison_duration > 0:
+                self.target.apply_poison(self.poison_damage, self.poison_duration, current_time)
+            
+            if self.splash_radius > 0:
+                from enemy import Enemy
+                pass
+        
+        elif hasattr(self.target, 'grid_x') and hasattr(self.target, 'grid_y'):
+            result["is_decoration"] = True
+            result["gold_earned"] = 0
+        
+        return result
+    
+    def draw(self, screen):
+        if not self.active:
+            return
+        
+        current_time = pygame.time.get_ticks()
+        
+        if self.tower_type == "arrow":
+            arrow_length = 20
+            arrow_head_size = 8
+            
+            arrow_end_x = self.x + arrow_length * math.cos(self.angle)
+            arrow_end_y = self.y + arrow_length * math.sin(self.angle)
+            
+            pygame.draw.line(screen, BROWN, (self.x, self.y), (arrow_end_x, arrow_end_y), 3)
+            
+            left_x = arrow_end_x - arrow_head_size * math.cos(self.angle - 0.5)
+            left_y = arrow_end_y - arrow_head_size * math.sin(self.angle - 0.5)
+            right_x = arrow_end_x - arrow_head_size * math.cos(self.angle + 0.5)
+            right_y = arrow_end_y - arrow_head_size * math.sin(self.angle + 0.5)
+            
+            pygame.draw.polygon(screen, (180, 100, 50), [
+                (arrow_end_x, arrow_end_y),
+                (left_x, left_y),
+                (right_x, right_y)
+            ])
+            
+            pygame.draw.polygon(screen, WHITE, [
+                (self.x, self.y),
+                (self.x - 6 * math.cos(self.angle - 1.0), self.y - 6 * math.sin(self.angle - 1.0)),
+                (self.x - 6 * math.cos(self.angle + 1.0), self.y - 6 * math.sin(self.angle + 1.0))
+            ])
+        
+        elif self.tower_type == "multi":
+            arrow_length = 16
+            arrow_head_size = 6
+            
+            arrow_end_x = self.x + arrow_length * math.cos(self.angle)
+            arrow_end_y = self.y + arrow_length * math.sin(self.angle)
+            
+            pygame.draw.line(screen, GOLD, (self.x, self.y), (arrow_end_x, arrow_end_y), 2)
+            
+            left_x = arrow_end_x - arrow_head_size * math.cos(self.angle - 0.5)
+            left_y = arrow_end_y - arrow_head_size * math.sin(self.angle - 0.5)
+            right_x = arrow_end_x - arrow_head_size * math.cos(self.angle + 0.5)
+            right_y = arrow_end_y - arrow_head_size * math.sin(self.angle + 0.5)
+            
+            pygame.draw.polygon(screen, (200, 170, 0), [
+                (arrow_end_x, arrow_end_y),
+                (left_x, left_y),
+                (right_x, right_y)
+            ])
+        
+        elif self.tower_type == "cannon":
+            ball_size = 8
+            pygame.draw.circle(screen, BLACK, (int(self.x), int(self.y)), ball_size)
+            pygame.draw.circle(screen, (80, 80, 80), (int(self.x), int(self.y)), ball_size - 2)
+            
+            smoke_offset = int(current_time / 100) % 3
+            for i in range(3):
+                smoke_x = int(self.x - 15 * math.cos(self.angle) - i * 5)
+                smoke_y = int(self.y - 15 * math.sin(self.angle) - i * 3)
+                smoke_size = 3 + i
+                pygame.draw.circle(screen, GRAY, (smoke_x, smoke_y), smoke_size)
+                pygame.draw.circle(screen, (150, 150, 150), (smoke_x, smoke_y), smoke_size - 1)
+        
+        else:
+            pygame.draw.circle(screen, WHITE, (int(self.x), int(self.y)), 5)
+
+
 class Tower:
     def __init__(self, grid_x, grid_y, tower_type):
         self.grid_x = grid_x
@@ -50,7 +213,7 @@ class Tower:
     def can_upgrade(self):
         return self.level < 5
     
-    def find_target(self, enemies, target_decoration=None, game_map=None):
+    def find_target(self, enemies, target_decoration=None, game_map=None, targeted_enemy=None):
         if target_decoration and game_map and not target_decoration.get("destroyed", False):
             dec_x = target_decoration["grid_x"] * GRID_SIZE + GRID_SIZE // 2
             dec_y = target_decoration["grid_y"] * GRID_SIZE + GRID_SIZE // 2
@@ -61,6 +224,15 @@ class Tower:
                 return target_decoration
         
         self.is_target_decoration = False
+        
+        if targeted_enemy and targeted_enemy.health > 0:
+            distance = math.sqrt((targeted_enemy.x - self.x) ** 2 + (targeted_enemy.y - self.y) ** 2)
+            if distance <= self.range:
+                self.target = targeted_enemy
+                self.is_target_enemy = True
+                return targeted_enemy
+        
+        self.is_target_enemy = False
         best_target = None
         max_progress = -1
         
@@ -75,21 +247,46 @@ class Tower:
         self.target = best_target
         return best_target
     
-    def fire(self, enemies, current_time, target_decoration=None, game_map=None):
+    def uses_projectiles(self):
+        return self.tower_type in ["arrow", "multi", "cannon"]
+    
+    def fire(self, enemies, current_time, target_decoration=None, game_map=None, targeted_enemy=None, tower_manager=None):
         if current_time - self.last_fire_time < self.fire_rate:
             return []
         
         if hasattr(self, 'is_target_decoration') and self.is_target_decoration:
             if not self.target or self.target.get("destroyed", False) or self.target.get("health", 0) <= 0:
-                self.find_target(enemies, target_decoration, game_map)
+                self.find_target(enemies, target_decoration, game_map, targeted_enemy)
+        elif hasattr(self, 'is_target_enemy') and self.is_target_enemy:
+            if not self.target or getattr(self.target, 'health', 0) <= 0:
+                self.find_target(enemies, target_decoration, game_map, targeted_enemy)
         else:
             if not self.target or getattr(self.target, 'health', 0) <= 0:
-                self.find_target(enemies, target_decoration, game_map)
+                self.find_target(enemies, target_decoration, game_map, targeted_enemy)
         
         if not self.target:
             return []
         
         self.last_fire_time = current_time
+        
+        if self.uses_projectiles() and tower_manager:
+            if self.tower_type == "multi":
+                targets_in_range = []
+                for enemy in enemies:
+                    if enemy.health > 0:
+                        distance = math.sqrt((enemy.x - self.x) ** 2 + (enemy.y - self.y) ** 2)
+                        if distance <= self.range:
+                            targets_in_range.append((enemy, enemy.current_path_index))
+                
+                targets_in_range.sort(key=lambda x: x[1], reverse=True)
+                selected_targets = [t[0] for t in targets_in_range[:self.arrow_count]]
+                
+                for target in selected_targets:
+                    tower_manager.create_projectile(self, target)
+            else:
+                tower_manager.create_projectile(self, self.target)
+            
+            return {"enemies": [], "is_decoration": False, "projectile_created": True}
         
         if hasattr(self, 'is_target_decoration') and self.is_target_decoration:
             dec_grid_x = self.target["grid_x"]
@@ -190,9 +387,9 @@ class Tower:
         
         return {"enemies": affected_enemies, "is_decoration": False}
     
-    def update(self, enemies, current_time, target_decoration=None, game_map=None):
-        self.find_target(enemies, target_decoration, game_map)
-        return self.fire(enemies, current_time, target_decoration, game_map)
+    def update(self, enemies, current_time, target_decoration=None, game_map=None, targeted_enemy=None, tower_manager=None):
+        self.find_target(enemies, target_decoration, game_map, targeted_enemy)
+        return self.fire(enemies, current_time, target_decoration, game_map, targeted_enemy, tower_manager)
     
     def draw_icon(self, screen):
         center_x = self.grid_x * GRID_SIZE + GRID_SIZE // 2
@@ -455,7 +652,7 @@ class Tower:
             
             pygame.draw.circle(screen, YELLOW, (self.x, self.y), self.range, 2)
         
-        if self.target:
+        if self.target and not self.uses_projectiles():
             if hasattr(self, 'is_target_decoration') and self.is_target_decoration:
                 if not self.target.get("destroyed", False) and self.target.get("health", 0) > 0:
                     target_x = self.target["grid_x"] * GRID_SIZE + GRID_SIZE // 2
@@ -690,6 +887,24 @@ class TowerManager:
         self.game_map = game_map
         self.towers = []
         self.tower_grid = {}
+        self.projectiles = []
+    
+    def create_projectile(self, tower, target):
+        projectile = Projectile(
+            tower.x,
+            tower.y,
+            target,
+            tower.damage,
+            tower.element,
+            tower.tower_type,
+            tower.slow_effect,
+            tower.slow_duration,
+            tower.poison_damage,
+            tower.poison_duration,
+            tower.splash_radius,
+            tower.splash_damage
+        )
+        self.projectiles.append(projectile)
     
     def place_tower(self, grid_x, grid_y, tower_type, gold):
         if not self.game_map.can_place_tower(grid_x, grid_y):
@@ -724,14 +939,32 @@ class TowerManager:
             return True
         return False
     
-    def update(self, enemies, current_time, target_decoration=None, game_map=None):
+    def update(self, enemies, current_time, target_decoration=None, game_map=None, targeted_enemy=None):
         total_gold_earned = 0
         for tower in self.towers:
-            result = tower.update(enemies, current_time, target_decoration, game_map)
+            result = tower.update(enemies, current_time, target_decoration, game_map, targeted_enemy, self)
             if isinstance(result, dict) and result.get("is_decoration"):
                 total_gold_earned += result.get("gold_earned", 0)
+        
+        for projectile in self.projectiles[:]:
+            result = projectile.update(current_time)
+            if result and isinstance(result, dict):
+                if result.get("is_decoration") and game_map:
+                    if projectile.target:
+                        dec_grid_x = projectile.target.get("grid_x")
+                        dec_grid_y = projectile.target.get("grid_y")
+                        if dec_grid_x is not None and dec_grid_y is not None:
+                            gold_earned = game_map.attack_decoration(dec_grid_x, dec_grid_y, projectile.damage)
+                            total_gold_earned += gold_earned
+            
+            if not projectile.active:
+                self.projectiles.remove(projectile)
+        
         return total_gold_earned
     
     def draw(self, screen):
         for tower in self.towers:
             tower.draw(screen)
+        
+        for projectile in self.projectiles:
+            projectile.draw(screen)
