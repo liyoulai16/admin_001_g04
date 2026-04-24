@@ -660,69 +660,46 @@ class TowerDefenseGame:
         subtitle_rect = subtitle_text.get_rect(center=(SCREEN_WIDTH // 2, 130))
         self.screen.blit(subtitle_text, subtitle_rect)
         
-        self.map_buttons = []
-        for i, map_name in enumerate(self.available_maps):
-            color = GREEN if i == self.current_map_index else (70, 70, 90)
-            btn_rect = pygame.Rect(SCREEN_WIDTH // 2 - 110, 180 + i * 65, 220, 55)
-            self.map_buttons.append(btn_rect)
-            pygame.draw.rect(self.screen, color, btn_rect, border_radius=10)
-            pygame.draw.rect(self.screen, WHITE, btn_rect, 2, border_radius=10)
-            btn_text = self.font.render(map_name, True, WHITE)
-            btn_text_rect = btn_text.get_rect(center=btn_rect.center)
-            self.screen.blit(btn_text, btn_text_rect)
+        mouse_pos = pygame.mouse.get_pos()
         
-        self.instructions_button = pygame.Rect(SCREEN_WIDTH // 2 - 110, 380, 220, 55)
-        pygame.draw.rect(self.screen, BLUE, self.instructions_button, border_radius=10)
-        pygame.draw.rect(self.screen, WHITE, self.instructions_button, 2, border_radius=10)
+        btn_width = 280
+        btn_height = 80
+        btn_spacing = 40
+        total_height = btn_height * 2 + btn_spacing
+        start_y = SCREEN_HEIGHT // 2 - total_height // 2 + 50
+        
+        self.start_button = pygame.Rect(SCREEN_WIDTH // 2 - btn_width // 2, start_y, btn_width, btn_height)
+        self.instructions_button = pygame.Rect(SCREEN_WIDTH // 2 - btn_width // 2, start_y + btn_height + btn_spacing, btn_width, btn_height)
+        
+        start_hovered = self.start_button.collidepoint(mouse_pos)
+        instructions_hovered = self.instructions_button.collidepoint(mouse_pos)
+        
+        if start_hovered:
+            pygame.draw.rect(self.screen, (0, 200, 0), self.start_button, border_radius=15)
+            pygame.draw.rect(self.screen, GOLD, self.start_button, 4, border_radius=15)
+        else:
+            pygame.draw.rect(self.screen, GREEN, self.start_button, border_radius=15)
+            pygame.draw.rect(self.screen, WHITE, self.start_button, 3, border_radius=15)
+        
+        start_text = self.font.render("开始游戏", True, WHITE)
+        start_text_rect = start_text.get_rect(center=self.start_button.center)
+        self.screen.blit(start_text, start_text_rect)
+        
+        if instructions_hovered:
+            pygame.draw.rect(self.screen, (50, 100, 255), self.instructions_button, border_radius=15)
+            pygame.draw.rect(self.screen, GOLD, self.instructions_button, 4, border_radius=15)
+        else:
+            pygame.draw.rect(self.screen, BLUE, self.instructions_button, border_radius=15)
+            pygame.draw.rect(self.screen, WHITE, self.instructions_button, 3, border_radius=15)
+        
         inst_btn_text = self.font.render("游戏说明", True, WHITE)
         inst_btn_rect = inst_btn_text.get_rect(center=self.instructions_button.center)
         self.screen.blit(inst_btn_text, inst_btn_rect)
         
-        mouse_pos = pygame.mouse.get_pos()
-        self.continue_button = None
-        self.start_button = None
-        
-        btn_width = 200
-        btn_height = 60
-        btn_y = SCREEN_HEIGHT - 150
-        
         if self.has_saved_game():
-            continue_rect = pygame.Rect(SCREEN_WIDTH // 2 - btn_width - 20, btn_y, btn_width, btn_height)
-            continue_hovered = continue_rect.collidepoint(mouse_pos)
-            
-            if continue_hovered:
-                pygame.draw.rect(self.screen, (0, 200, 200), continue_rect, border_radius=10)
-                pygame.draw.rect(self.screen, GOLD, continue_rect, 3, border_radius=10)
-            else:
-                pygame.draw.rect(self.screen, CYAN, continue_rect, border_radius=10)
-                pygame.draw.rect(self.screen, WHITE, continue_rect, 2, border_radius=10)
-            
-            continue_text = self.font.render("继续游戏", True, BLACK if not continue_hovered else WHITE)
-            continue_text_rect = continue_text.get_rect(center=continue_rect.center)
-            self.screen.blit(continue_text, continue_text_rect)
-            self.continue_button = continue_rect
-            
-            start_rect = pygame.Rect(SCREEN_WIDTH // 2 + 20, btn_y, btn_width, btn_height)
-        else:
-            start_rect = pygame.Rect(SCREEN_WIDTH // 2 - btn_width // 2, btn_y, btn_width, btn_height)
-        
-        start_hovered = start_rect.collidepoint(mouse_pos)
-        
-        if start_hovered:
-            pygame.draw.rect(self.screen, (0, 200, 0), start_rect, border_radius=10)
-            pygame.draw.rect(self.screen, GOLD, start_rect, 3, border_radius=10)
-        else:
-            pygame.draw.rect(self.screen, GREEN, start_rect, border_radius=10)
-            pygame.draw.rect(self.screen, WHITE, start_rect, 2, border_radius=10)
-        
-        start_text = self.font.render("开始新游戏", True, WHITE)
-        start_text_rect = start_text.get_rect(center=start_rect.center)
-        self.screen.blit(start_text, start_text_rect)
-        self.start_button = start_rect
-        
-        tip_font = get_chinese_font(16)
-        tip_text = tip_font.render("提示: 游戏中按S键保存游戏进度", True, (200, 200, 220))
-        self.screen.blit(tip_text, (20, SCREEN_HEIGHT - 30))
+            tip_font = get_chinese_font(18)
+            tip_text = tip_font.render("提示: 游戏中按S键保存进度", True, (200, 200, 220))
+            self.screen.blit(tip_text, (20, SCREEN_HEIGHT - 30))
         
         if self.show_instructions:
             self.draw_instructions_popup()
@@ -883,25 +860,9 @@ class TowerDefenseGame:
             self.show_instructions = True
             return
         
-        if hasattr(self, 'continue_button') and self.continue_button and self.continue_button.collidepoint(pos):
-            if self.load_game_state():
-                self.game_state = PLAYING
-            return
-        
         if hasattr(self, 'start_button') and self.start_button.collidepoint(pos):
-            if self.current_map_index == 0:
-                self.game_state = LEVEL_SELECT
-            else:
-                self.reset_game()
-                self.game_state = PLAYING
+            self.game_state = LEVEL_SELECT
             return
-        
-        if hasattr(self, 'map_buttons'):
-            for i, btn_rect in enumerate(self.map_buttons):
-                if btn_rect.collidepoint(pos):
-                    self.current_map_index = i
-                    self.save_progress()
-                    return
     
     def draw_level_select_decorative_background(self):
         current_time = pygame.time.get_ticks()

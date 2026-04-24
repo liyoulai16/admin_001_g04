@@ -479,7 +479,7 @@ SKILLS = {
         "cost": 50,
         "cooldown": 60000,
         "gold_bonus": 100,
-        "color": YELLOW
+        "color": DARK_GOLD
     }
 }
 

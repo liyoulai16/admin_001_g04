@@ -22,7 +22,7 @@ class Projectile:
         self.splash_radius = splash_radius
         self.splash_damage = splash_damage
         
-        self.speed = 15.0
+        self.speed = 8.0
         self.active = True
         
         self.angle = 0
@@ -589,18 +589,39 @@ class Tower:
         pygame.draw.rect(screen, DARK_GRAY, base_rect, 2)
     
     def draw(self, screen, is_selected=False):
-        base_rect = pygame.Rect(self.grid_x * GRID_SIZE + 4, 
-                                self.grid_y * GRID_SIZE + 4,
-                                GRID_SIZE - 8, GRID_SIZE - 8)
-        pygame.draw.rect(screen, (50, 50, 50), base_rect)
+        grid_x = self.grid_x * GRID_SIZE
+        grid_y = self.grid_y * GRID_SIZE
+        
+        shadow_rect = pygame.Rect(grid_x + 4, grid_y + 4, GRID_SIZE - 8, GRID_SIZE - 8)
+        pygame.draw.rect(screen, (20, 20, 20), shadow_rect, border_radius=5)
+        
+        base_rect = pygame.Rect(grid_x + 2, grid_y + 2, GRID_SIZE - 4, GRID_SIZE - 4)
+        
+        base_color = (80, 80, 80)
+        base_highlight = (120, 120, 120)
+        base_shadow = (50, 50, 50)
+        
+        pygame.draw.rect(screen, base_color, base_rect, border_radius=5)
+        
+        pygame.draw.rect(screen, base_highlight, 
+                        (grid_x + 2, grid_y + 2, GRID_SIZE - 4, 4))
+        pygame.draw.rect(screen, base_highlight, 
+                        (grid_x + 2, grid_y + 2, 4, GRID_SIZE - 4))
+        
+        pygame.draw.rect(screen, base_shadow, 
+                        (grid_x + 2, grid_y + GRID_SIZE - 6, GRID_SIZE - 4, 4))
+        pygame.draw.rect(screen, base_shadow, 
+                        (grid_x + GRID_SIZE - 6, grid_y + 2, 4, GRID_SIZE - 4))
+        
+        inner_rect = pygame.Rect(grid_x + 4, grid_y + 4, GRID_SIZE - 8, GRID_SIZE - 8)
+        pygame.draw.rect(screen, (60, 60, 60), inner_rect)
         
         self.draw_icon(screen)
         
         if self.element:
             element_color = ELEMENT_COLORS.get(self.element, WHITE)
             pygame.draw.rect(screen, element_color,
-                            (self.grid_x * GRID_SIZE + 2, self.grid_y * GRID_SIZE + 2,
-                             GRID_SIZE - 4, GRID_SIZE - 4), 2)
+                            (grid_x + 2, grid_y + 2, GRID_SIZE - 4, GRID_SIZE - 4), 2, border_radius=5)
         
         if self.level > 1:
             level_border_color = self.color
@@ -611,19 +632,21 @@ class Tower:
             
             border_offset = (self.level - 1) * 2
             pygame.draw.rect(screen, level_border_color,
-                            (self.grid_x * GRID_SIZE + 2 - border_offset, 
-                             self.grid_y * GRID_SIZE + 2 - border_offset,
+                            (grid_x + 2 - border_offset, 
+                             grid_y + 2 - border_offset,
                              GRID_SIZE - 4 + border_offset * 2, 
-                             GRID_SIZE - 4 + border_offset * 2), 2)
+                             GRID_SIZE - 4 + border_offset * 2), 2, border_radius=5)
         
         if self.level >= 3:
-            center_x = self.grid_x * GRID_SIZE + GRID_SIZE // 2
-            center_y = self.grid_y * GRID_SIZE + GRID_SIZE // 2
+            center_x = grid_x + GRID_SIZE // 2
+            center_y = grid_y + GRID_SIZE // 2
             star_count = self.level - 2
             
             for i in range(star_count):
                 star_x = center_x - (star_count - 1) * 6 + i * 12
-                star_y = self.grid_y * GRID_SIZE + GRID_SIZE - 6
+                star_y = grid_y + GRID_SIZE - 6
+                
+                pygame.draw.circle(screen, (0, 0, 0, 100), (star_x + 1, star_y + 1), 5)
                 
                 if self.level >= 5:
                     pygame.draw.circle(screen, (255, 215, 0), (star_x, star_y), 5)
@@ -638,8 +661,9 @@ class Tower:
         
         if self.level > 1:
             font = pygame.font.Font(None, 16)
-            level_bg = pygame.Rect(self.grid_x * GRID_SIZE, self.grid_y * GRID_SIZE, 18, 18)
-            pygame.draw.rect(screen, (0, 0, 0, 180), level_bg, border_radius=3)
+            level_bg = pygame.Rect(grid_x, grid_y, 20, 20)
+            
+            pygame.draw.rect(screen, (20, 20, 20), level_bg, border_radius=3)
             
             if self.level >= 5:
                 level_color = (255, 50, 50)
@@ -654,10 +678,10 @@ class Tower:
         
         if is_selected:
             pygame.draw.rect(screen, YELLOW,
-                            (self.grid_x * GRID_SIZE, self.grid_y * GRID_SIZE,
-                             GRID_SIZE, GRID_SIZE), 3)
+                            (grid_x, grid_y, GRID_SIZE, GRID_SIZE), 4, border_radius=5)
             
-            pygame.draw.circle(screen, YELLOW, (self.x, self.y), self.range, 2)
+            pygame.draw.circle(screen, YELLOW, (self.x, self.y), self.range, 3)
+            pygame.draw.circle(screen, (255, 255, 0, 100), (self.x, self.y), self.range, 1)
         
         if self.target and not self.uses_projectiles():
             if hasattr(self, 'is_target_decoration') and self.is_target_decoration:

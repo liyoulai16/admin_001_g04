@@ -415,6 +415,31 @@ class UI:
             pygame.draw.circle(screen, WHITE,
                              (center_x, center_y), size//6)
     
+    def draw_3d_button(self, screen, rect, base_color, is_hovered, is_pressed=False):
+        shadow_offset = 2
+        highlight_color = tuple(min(c + 40, 255) for c in base_color)
+        shadow_color = tuple(max(c - 30, 0) for c in base_color)
+        
+        pygame.draw.rect(screen, (20, 20, 20), 
+                        (rect.x + shadow_offset, rect.y + shadow_offset, rect.width, rect.height), 
+                        border_radius=8)
+        
+        if is_hovered:
+            hover_color = tuple(min(c + 20, 255) for c in base_color)
+            pygame.draw.rect(screen, hover_color, rect, border_radius=8)
+        else:
+            pygame.draw.rect(screen, base_color, rect, border_radius=8)
+        
+        pygame.draw.rect(screen, highlight_color, 
+                        (rect.x + 2, rect.y + 2, rect.width - 4, 3), border_radius=2)
+        pygame.draw.rect(screen, highlight_color, 
+                        (rect.x + 2, rect.y + 2, 3, rect.height - 4), border_radius=2)
+        
+        pygame.draw.rect(screen, shadow_color, 
+                        (rect.x + 2, rect.y + rect.height - 5, rect.width - 4, 3), border_radius=2)
+        pygame.draw.rect(screen, shadow_color, 
+                        (rect.x + rect.width - 5, rect.y + 2, 3, rect.height - 4), border_radius=2)
+    
     def draw_tower_buttons(self, screen, mouse_pos):
         unlocked_towers = self.get_unlocked_towers()
         
@@ -424,13 +449,13 @@ class UI:
             is_hovered = btn["rect"].collidepoint(mouse_pos)
             
             if is_unlocked:
-                if is_hovered:
-                    pygame.draw.rect(screen, (80, 80, 100), btn["rect"], border_radius=8)
-                else:
-                    pygame.draw.rect(screen, (50, 50, 60), btn["rect"], border_radius=8)
+                base_color = (60, 60, 70) if not is_hovered else (80, 80, 100)
+                self.draw_3d_button(screen, btn["rect"], base_color, is_hovered)
                 self.draw_tower_icon(screen, btn["type"], btn["rect"], btn["config"])
             else:
-                pygame.draw.rect(screen, DARK_GRAY, btn["rect"], border_radius=8)
+                pygame.draw.rect(screen, (40, 40, 50), btn["rect"], border_radius=8)
+                pygame.draw.rect(screen, (60, 60, 70), 
+                                (btn["rect"].x + 2, btn["rect"].y + 2, btn["rect"].width - 4, 2), border_radius=1)
                 lock_text = self.font.render("🔒", True, GRAY)
                 lock_text_rect = lock_text.get_rect(center=btn["rect"].center)
                 screen.blit(lock_text, lock_text_rect)
@@ -438,7 +463,7 @@ class UI:
             if is_hovered and is_unlocked:
                 pygame.draw.rect(screen, GOLD, btn["rect"], 3, border_radius=8)
             else:
-                pygame.draw.rect(screen, WHITE, btn["rect"], 2, border_radius=8)
+                pygame.draw.rect(screen, (80, 80, 90), btn["rect"], 2, border_radius=8)
             
             if is_unlocked and self.game.selected_tower_type == btn["type"]:
                 pygame.draw.rect(screen, YELLOW, btn["rect"], 4, border_radius=8)
@@ -466,18 +491,14 @@ class UI:
             is_hovered = btn["rect"].collidepoint(mouse_pos)
             
             if cooldown_remaining > 0:
-                pygame.draw.rect(screen, GRAY, btn["rect"], border_radius=8)
+                self.draw_3d_button(screen, btn["rect"], (80, 80, 80), is_hovered)
                 self.draw_skill_icon(screen, skill_type, btn["rect"], config)
                 cooldown_text = self.font.render(f"{cooldown_remaining // 1000}s", True, WHITE)
                 cooldown_rect = cooldown_text.get_rect(center=btn["rect"].center)
                 pygame.draw.rect(screen, (0, 0, 0, 180), cooldown_rect.inflate(10, 10))
                 screen.blit(cooldown_text, cooldown_rect)
             else:
-                if is_hovered:
-                    hover_color = tuple(min(c + 30, 255) for c in config["color"])
-                    pygame.draw.rect(screen, hover_color, btn["rect"], border_radius=8)
-                else:
-                    pygame.draw.rect(screen, config["color"], btn["rect"], border_radius=8)
+                self.draw_3d_button(screen, btn["rect"], config["color"], is_hovered)
                 self.draw_skill_icon(screen, skill_type, btn["rect"], config)
                 cost_text = self.tiny_font.render(str(config["cost"]) + "金", True, WHITE)
                 cost_rect = cost_text.get_rect(center=(btn["rect"].centerx, btn["rect"].bottom - 8))
@@ -486,7 +507,7 @@ class UI:
             if is_hovered and cooldown_remaining <= 0:
                 pygame.draw.rect(screen, GOLD, btn["rect"], 3, border_radius=8)
             else:
-                pygame.draw.rect(screen, WHITE, btn["rect"], 2, border_radius=8)
+                pygame.draw.rect(screen, (80, 80, 90), btn["rect"], 2, border_radius=8)
             
             if cooldown_remaining <= 0:
                 name_text = self.tiny_font.render(config["name"], True, WHITE)
@@ -498,17 +519,13 @@ class UI:
             color = btn["config"]["color"]
             is_hovered = btn["rect"].collidepoint(mouse_pos)
             
-            if is_hovered:
-                hover_color = tuple(min(c + 30, 255) for c in color)
-                pygame.draw.rect(screen, hover_color, btn["rect"], border_radius=8)
-            else:
-                pygame.draw.rect(screen, color, btn["rect"], border_radius=8)
+            self.draw_3d_button(screen, btn["rect"], color, is_hovered)
             self.draw_trap_icon(screen, btn["type"], btn["rect"], btn["config"])
             
             if is_hovered:
                 pygame.draw.rect(screen, GOLD, btn["rect"], 3, border_radius=8)
             else:
-                pygame.draw.rect(screen, WHITE, btn["rect"], 2, border_radius=8)
+                pygame.draw.rect(screen, (80, 80, 90), btn["rect"], 2, border_radius=8)
             
             if self.game.selected_trap_type == btn["type"]:
                 pygame.draw.rect(screen, PURPLE, btn["rect"], 4, border_radius=8)
@@ -530,71 +547,59 @@ class UI:
         menu_hovered = self.menu_button.collidepoint(mouse_pos)
         
         if self.game.wave_in_progress:
-            pygame.draw.rect(screen, GRAY, self.wave_button, border_radius=6)
+            self.draw_3d_button(screen, self.wave_button, GRAY, wave_hovered)
             wave_text = control_font.render("波次进行中", True, WHITE)
         else:
-            if wave_hovered:
-                pygame.draw.rect(screen, (0, 200, 0), self.wave_button, border_radius=6)
-            else:
-                pygame.draw.rect(screen, GREEN, self.wave_button, border_radius=6)
+            wave_color = GREEN if not wave_hovered else (0, 200, 0)
+            self.draw_3d_button(screen, self.wave_button, wave_color, wave_hovered)
             wave_text = control_font.render("开始波次", True, WHITE)
         
         if wave_hovered:
             pygame.draw.rect(screen, GOLD, self.wave_button, 3, border_radius=6)
         else:
-            pygame.draw.rect(screen, WHITE, self.wave_button, 2, border_radius=6)
+            pygame.draw.rect(screen, (80, 80, 90), self.wave_button, 2, border_radius=6)
         text_rect = wave_text.get_rect(center=self.wave_button.center)
         screen.blit(wave_text, text_rect)
         
         if self.game.paused:
-            if pause_hovered:
-                pygame.draw.rect(screen, (255, 255, 100), self.pause_button, border_radius=6)
-            else:
-                pygame.draw.rect(screen, YELLOW, self.pause_button, border_radius=6)
+            pause_color = YELLOW if not pause_hovered else (255, 255, 100)
+            self.draw_3d_button(screen, self.pause_button, pause_color, pause_hovered)
             pause_text = control_font.render("继续", True, BLACK)
         else:
-            if pause_hovered:
-                pygame.draw.rect(screen, (50, 50, 255), self.pause_button, border_radius=6)
-            else:
-                pygame.draw.rect(screen, BLUE, self.pause_button, border_radius=6)
+            pause_color = BLUE if not pause_hovered else (50, 50, 255)
+            self.draw_3d_button(screen, self.pause_button, pause_color, pause_hovered)
             pause_text = control_font.render("暂停", True, WHITE)
         
         if pause_hovered:
             pygame.draw.rect(screen, GOLD, self.pause_button, 3, border_radius=6)
         else:
-            pygame.draw.rect(screen, WHITE, self.pause_button, 2, border_radius=6)
+            pygame.draw.rect(screen, (80, 80, 90), self.pause_button, 2, border_radius=6)
         pause_rect = pause_text.get_rect(center=self.pause_button.center)
         screen.blit(pause_text, pause_rect)
         
         if self.game.game_speed == GAME_SPEEDS["double"]:
-            if speed_hovered:
-                pygame.draw.rect(screen, (255, 255, 100), self.speed_button, border_radius=6)
-            else:
-                pygame.draw.rect(screen, YELLOW, self.speed_button, border_radius=6)
+            speed_color = YELLOW if not speed_hovered else (255, 255, 100)
+            self.draw_3d_button(screen, self.speed_button, speed_color, speed_hovered)
             speed_text = control_font.render("2倍速", True, BLACK)
         else:
-            if speed_hovered:
-                pygame.draw.rect(screen, (150, 0, 150), self.speed_button, border_radius=6)
-            else:
-                pygame.draw.rect(screen, PURPLE, self.speed_button, border_radius=6)
+            speed_color = PURPLE if not speed_hovered else (150, 0, 150)
+            self.draw_3d_button(screen, self.speed_button, speed_color, speed_hovered)
             speed_text = control_font.render("1倍速", True, WHITE)
         
         if speed_hovered:
             pygame.draw.rect(screen, GOLD, self.speed_button, 3, border_radius=6)
         else:
-            pygame.draw.rect(screen, WHITE, self.speed_button, 2, border_radius=6)
+            pygame.draw.rect(screen, (80, 80, 90), self.speed_button, 2, border_radius=6)
         speed_rect = speed_text.get_rect(center=self.speed_button.center)
         screen.blit(speed_text, speed_rect)
         
-        if menu_hovered:
-            pygame.draw.rect(screen, (100, 100, 100), self.menu_button, border_radius=6)
-        else:
-            pygame.draw.rect(screen, GRAY, self.menu_button, border_radius=6)
+        menu_color = GRAY if not menu_hovered else (100, 100, 100)
+        self.draw_3d_button(screen, self.menu_button, menu_color, menu_hovered)
         
         if menu_hovered:
             pygame.draw.rect(screen, GOLD, self.menu_button, 3, border_radius=6)
         else:
-            pygame.draw.rect(screen, WHITE, self.menu_button, 2, border_radius=6)
+            pygame.draw.rect(screen, (80, 80, 90), self.menu_button, 2, border_radius=6)
         menu_text = control_font.render("主菜单", True, WHITE)
         menu_rect = menu_text.get_rect(center=self.menu_button.center)
         screen.blit(menu_text, menu_rect)
