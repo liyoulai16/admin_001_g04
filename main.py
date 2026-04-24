@@ -1014,12 +1014,9 @@ class TowerDefenseGame:
         self.screen.blit(info_text, info_rect)
         
         total_pages = (MAX_LEVELS + self.LEVELS_PER_PAGE - 1) // self.LEVELS_PER_PAGE
-        page_bg = pygame.Rect(SCREEN_WIDTH // 2 - 80, 175, 160, 35)
-        pygame.draw.rect(self.screen, (30, 30, 50), page_bg, border_radius=8)
-        pygame.draw.rect(self.screen, GOLD, page_bg, 2, border_radius=8)
-        
         page_text = self.small_font.render(f"第 {self.level_page}/{total_pages} 页", True, WHITE)
-        page_rect = page_text.get_rect(center=(SCREEN_WIDTH // 2, 192))
+        page_rect = page_text.get_rect(center=(SCREEN_WIDTH // 2, 175))
+        pygame.draw.rect(self.screen, (50, 50, 70), page_rect.inflate(20, 10), border_radius=5)
         self.screen.blit(page_text, page_rect)
         
         cols = 5
@@ -1156,11 +1153,11 @@ class TowerDefenseGame:
                 pygame.draw.rect(self.screen, WHITE, prev_rect, 2, border_radius=10)
             
             arrow_text = self.font.render("◀", True, GOLD)
-            arrow_rect = arrow_text.get_rect(center=(prev_rect.x + 25, prev_rect.centery))
+            arrow_rect = arrow_text.get_rect(center=(prev_rect.x + 20, prev_rect.centery))
             self.screen.blit(arrow_text, arrow_rect)
             
             prev_text = self.small_font.render("上一页", True, WHITE)
-            prev_text_rect = prev_text.get_rect(center=(prev_rect.x + 65, prev_rect.centery))
+            prev_text_rect = prev_text.get_rect(center=(prev_rect.x + 55, prev_rect.centery))
             self.screen.blit(prev_text, prev_text_rect)
             self.prev_page_button = prev_rect
         
@@ -1179,7 +1176,7 @@ class TowerDefenseGame:
                 pygame.draw.rect(self.screen, WHITE, next_rect, 2, border_radius=10)
             
             next_text = self.small_font.render("下一页", True, WHITE)
-            next_text_rect = next_text.get_rect(center=(next_rect.x + 40, next_rect.centery))
+            next_text_rect = next_text.get_rect(center=(next_rect.x + 45, next_rect.centery))
             self.screen.blit(next_text, next_text_rect)
             
             arrow_text = self.font.render("▶", True, GOLD)
