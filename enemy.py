@@ -1,6 +1,7 @@
 import pygame
 import math
 from config import *
+from map import draw_soft_circle
 
 
 class Enemy:
