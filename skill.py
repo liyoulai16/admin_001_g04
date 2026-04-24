@@ -69,14 +69,23 @@ class Meteor:
         
         if self.exploded:
             explosion_progress = (current_time - self.explosion_time) / self.explosion_duration
+            explosion_progress = max(0.0, min(1.0, explosion_progress))
             explosion_radius = int(40 + explosion_progress * 60)
             explosion_alpha = int(255 * (1 - explosion_progress))
+            explosion_alpha = max(0, min(255, explosion_alpha))
+            
+            if explosion_alpha <= 0 or explosion_radius <= 0:
+                return
             
             explosion_surf = pygame.Surface((explosion_radius * 2 + 20, explosion_radius * 2 + 20), pygame.SRCALPHA)
             
             for layer in range(5, 0, -1):
                 layer_radius = int(explosion_radius * (layer / 5))
                 layer_alpha = int(explosion_alpha * (layer / 5))
+                layer_alpha = max(0, min(255, layer_alpha))
+                
+                if layer_radius <= 0:
+                    continue
                 
                 if layer == 5:
                     color = (255, 100, 0)
@@ -92,6 +101,7 @@ class Meteor:
                 pygame.draw.circle(explosion_surf, color + (layer_alpha,), 
                                  (explosion_radius + 10, explosion_radius + 10), layer_radius)
             
+            spark_alpha = max(0, min(255, explosion_alpha))
             for i in range(8):
                 angle = i * math.pi / 4 + explosion_progress * math.pi
                 spark_dist = explosion_radius * 0.7
@@ -100,25 +110,34 @@ class Meteor:
                 spark_size = int(4 * (1 - explosion_progress))
                 
                 if spark_size > 0:
-                    pygame.draw.circle(explosion_surf, YELLOW + (explosion_alpha,), 
+                    pygame.draw.circle(explosion_surf, YELLOW + (spark_alpha,), 
                                      (spark_x, spark_y), spark_size)
             
             screen.blit(explosion_surf, (self.target_x - explosion_radius - 10, self.target_y - explosion_radius - 10))
             return
         
         trail_length = len(self.trail)
-        for i, (tx, ty) in enumerate(self.trail):
-            alpha = int(30 + (i / trail_length) * 80)
-            trail_size = int(3 + (i / trail_length) * 8)
-            
-            trail_surf = pygame.Surface((trail_size * 2 + 4, trail_size * 2 + 4), pygame.SRCALPHA)
-            
-            pygame.draw.circle(trail_surf, (255, 100, 0) + (alpha,), 
-                             (trail_size + 2, trail_size + 2), trail_size)
-            pygame.draw.circle(trail_surf, (255, 150, 50) + (alpha + 30,), 
-                             (trail_size + 2, trail_size + 2), trail_size // 2)
-            
-            screen.blit(trail_surf, (tx - trail_size - 2, ty - trail_size - 2))
+        if trail_length > 0:
+            for i, (tx, ty) in enumerate(self.trail):
+                alpha = int(30 + (i / trail_length) * 80)
+                alpha = max(0, min(255, alpha))
+                trail_size = int(3 + (i / trail_length) * 8)
+                
+                if trail_size <= 0:
+                    continue
+                
+                trail_surf = pygame.Surface((trail_size * 2 + 4, trail_size * 2 + 4), pygame.SRCALPHA)
+                
+                pygame.draw.circle(trail_surf, (255, 100, 0) + (alpha,), 
+                                 (trail_size + 2, trail_size + 2), trail_size)
+                
+                inner_alpha = max(0, min(255, alpha + 30))
+                inner_size = trail_size // 2
+                if inner_size > 0:
+                    pygame.draw.circle(trail_surf, (255, 150, 50) + (inner_alpha,), 
+                                     (trail_size + 2, trail_size + 2), inner_size)
+                
+                screen.blit(trail_surf, (tx - trail_size - 2, ty - trail_size - 2))
         
         meteor_surf = pygame.Surface((self.size * 4 + 20, self.size * 4 + 20), pygame.SRCALPHA)
         center_x = self.size * 2 + 10
