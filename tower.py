@@ -28,12 +28,18 @@ class Projectile:
         self.angle = 0
         self.update_angle()
     
+    def is_decoration_target(self):
+        return isinstance(self.target, dict) and "grid_x" in self.target and "grid_y" in self.target
+    
+    def is_enemy_target(self):
+        return hasattr(self.target, 'x') and hasattr(self.target, 'y')
+    
     def update_angle(self):
-        if hasattr(self.target, 'x') and hasattr(self.target, 'y'):
+        if self.is_enemy_target():
             dx = self.target.x - self.x
             dy = self.target.y - self.y
             self.angle = math.atan2(dy, dx)
-        elif hasattr(self.target, 'grid_x') and hasattr(self.target, 'grid_y'):
+        elif self.is_decoration_target():
             target_x = self.target["grid_x"] * GRID_SIZE + GRID_SIZE // 2
             target_y = self.target["grid_y"] * GRID_SIZE + GRID_SIZE // 2
             dx = target_x - self.x
@@ -47,13 +53,13 @@ class Projectile:
         target_x = 0
         target_y = 0
         
-        if hasattr(self.target, 'x') and hasattr(self.target, 'y'):
+        if self.is_enemy_target():
             if self.target.health <= 0:
                 self.active = False
                 return None
             target_x = self.target.x
             target_y = self.target.y
-        elif hasattr(self.target, 'grid_x') and hasattr(self.target, 'grid_y'):
+        elif self.is_decoration_target():
             if self.target.get("destroyed", False) or self.target.get("health", 0) <= 0:
                 self.active = False
                 return None
