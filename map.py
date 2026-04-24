@@ -546,6 +546,12 @@ class GameMap:
         self.add_vertical_path(center_y - 2, GRID_ROWS - 4, center_x + 1)
         self.add_horizontal_path(center_x + 2, GRID_COLS - 1, GRID_ROWS - 4)
     
+    def is_stream_cell(self, grid_x, grid_y):
+        for stream in self.streams:
+            if (grid_x, grid_y) in stream["cells"]:
+                return True
+        return False
+    
     def can_place_tower(self, grid_x, grid_y):
         if grid_x < 0 or grid_x >= GRID_COLS or grid_y < 0 or grid_y >= GRID_ROWS:
             return False
@@ -554,6 +560,8 @@ class GameMap:
         if self.grid[grid_y][grid_x] != 0:
             return False
         if self.is_decoration(grid_x, grid_y):
+            return False
+        if self.is_stream_cell(grid_x, grid_y):
             return False
         return True
     
@@ -846,6 +854,24 @@ class GameMap:
     def get_path_points(self):
         return self.path_points
     
+    def draw_3d_tile(self, screen, x, y, base_color, is_path=False):
+        shadow_offset = 2
+        highlight_color = tuple(min(c + 30, 255) for c in base_color)
+        shadow_color = tuple(max(c - 30, 0) for c in base_color)
+        
+        pygame.draw.rect(screen, shadow_color, (x + shadow_offset, y + shadow_offset, GRID_SIZE, GRID_SIZE))
+        pygame.draw.rect(screen, base_color, (x, y, GRID_SIZE, GRID_SIZE))
+        
+        if is_path:
+            pygame.draw.rect(screen, highlight_color, (x + 2, y + 2, GRID_SIZE - 4, 3))
+            pygame.draw.rect(screen, highlight_color, (x + 2, y + 2, 3, GRID_SIZE - 4))
+            
+            pygame.draw.rect(screen, shadow_color, (x + 2, y + GRID_SIZE - 5, GRID_SIZE - 4, 3))
+            pygame.draw.rect(screen, shadow_color, (x + GRID_SIZE - 5, y + 2, 3, GRID_SIZE - 4))
+        else:
+            pygame.draw.rect(screen, shadow_color, (x, y, GRID_SIZE, 1))
+            pygame.draw.rect(screen, shadow_color, (x, y, 1, GRID_SIZE))
+    
     def draw(self, screen):
         random.seed(self.current_level * 42)
         
@@ -857,7 +883,8 @@ class GameMap:
                 py = y * GRID_SIZE
                 
                 if self.grid[y][x] == 1:
-                    pygame.draw.rect(screen, PATH_BROWN_SOFT, (px, py, GRID_SIZE, GRID_SIZE))
+                    self.draw_3d_tile(screen, px, py, PATH_BROWN_SOFT, is_path=True)
+                    
                     pygame.draw.rect(screen, PATH_BROWN_SOFT_LIGHT, 
                                    (px + 3, py + 3, GRID_SIZE - 6, GRID_SIZE - 6), border_radius=2)
                     
@@ -877,7 +904,7 @@ class GameMap:
                     else:
                         base_color = GRASS_GREEN_SOFT
                     
-                    pygame.draw.rect(screen, base_color, (px, py, GRID_SIZE, GRID_SIZE))
+                    self.draw_3d_tile(screen, px, py, base_color, is_path=False)
                     
                     if seed % 8 == 0:
                         pygame.draw.circle(screen, GRASS_GREEN_SOFT_LIGHT, (px + 12, py + 17), 2)
