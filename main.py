@@ -1134,30 +1134,22 @@ class TowerDefenseGame:
         self.prev_page_button = None
         self.next_page_button = None
         
-        page_btn_width = 100
-        page_btn_height = 45
-        page_btn_y = SCREEN_HEIGHT - 130
+        page_btn_width = 80
+        page_btn_height = 40
+        page_btn_y = SCREEN_HEIGHT - 120
         
         if self.level_page > 1:
-            prev_rect = pygame.Rect(SCREEN_WIDTH // 2 - 200, page_btn_y, page_btn_width, page_btn_height)
+            prev_rect = pygame.Rect(SCREEN_WIDTH // 2 - 180, page_btn_y, page_btn_width, page_btn_height)
             prev_hovered = prev_rect.collidepoint(mouse_pos)
             
-            shadow_rect = pygame.Rect(prev_rect.x + 3, prev_rect.y + 3, prev_rect.width, prev_rect.height)
-            pygame.draw.rect(self.screen, (0, 0, 0, 30), shadow_rect, border_radius=10)
-            
             if prev_hovered:
-                pygame.draw.rect(self.screen, (80, 80, 100), prev_rect, border_radius=10)
-                pygame.draw.rect(self.screen, GOLD, prev_rect, 3, border_radius=10)
+                pygame.draw.rect(self.screen, (100, 100, 100), prev_rect, border_radius=8)
             else:
-                pygame.draw.rect(self.screen, (60, 60, 80), prev_rect, border_radius=10)
-                pygame.draw.rect(self.screen, WHITE, prev_rect, 2, border_radius=10)
-            
-            arrow_text = self.font.render("◀", True, GOLD)
-            arrow_rect = arrow_text.get_rect(center=(prev_rect.x + 20, prev_rect.centery))
-            self.screen.blit(arrow_text, arrow_rect)
+                pygame.draw.rect(self.screen, GRAY, prev_rect, border_radius=8)
+            pygame.draw.rect(self.screen, WHITE, prev_rect, 2, border_radius=8)
             
             prev_text = self.small_font.render("上一页", True, WHITE)
-            prev_text_rect = prev_text.get_rect(center=(prev_rect.x + 55, prev_rect.centery))
+            prev_text_rect = prev_text.get_rect(center=prev_rect.center)
             self.screen.blit(prev_text, prev_text_rect)
             self.prev_page_button = prev_rect
         
@@ -1165,46 +1157,28 @@ class TowerDefenseGame:
             next_rect = pygame.Rect(SCREEN_WIDTH // 2 + 100, page_btn_y, page_btn_width, page_btn_height)
             next_hovered = next_rect.collidepoint(mouse_pos)
             
-            shadow_rect = pygame.Rect(next_rect.x + 3, next_rect.y + 3, next_rect.width, next_rect.height)
-            pygame.draw.rect(self.screen, (0, 0, 0, 30), shadow_rect, border_radius=10)
-            
             if next_hovered:
-                pygame.draw.rect(self.screen, (80, 80, 100), next_rect, border_radius=10)
-                pygame.draw.rect(self.screen, GOLD, next_rect, 3, border_radius=10)
+                pygame.draw.rect(self.screen, (100, 100, 100), next_rect, border_radius=8)
             else:
-                pygame.draw.rect(self.screen, (60, 60, 80), next_rect, border_radius=10)
-                pygame.draw.rect(self.screen, WHITE, next_rect, 2, border_radius=10)
+                pygame.draw.rect(self.screen, GRAY, next_rect, border_radius=8)
+            pygame.draw.rect(self.screen, WHITE, next_rect, 2, border_radius=8)
             
             next_text = self.small_font.render("下一页", True, WHITE)
-            next_text_rect = next_text.get_rect(center=(next_rect.x + 45, next_rect.centery))
+            next_text_rect = next_text.get_rect(center=next_rect.center)
             self.screen.blit(next_text, next_text_rect)
-            
-            arrow_text = self.font.render("▶", True, GOLD)
-            arrow_rect = arrow_text.get_rect(center=(next_rect.x + 80, next_rect.centery))
-            self.screen.blit(arrow_text, arrow_rect)
             self.next_page_button = next_rect
         
-        back_rect = pygame.Rect(SCREEN_WIDTH // 2 - 110, SCREEN_HEIGHT - 65, 220, 55)
+        back_rect = pygame.Rect(SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT - 60, 200, 50)
         back_hovered = back_rect.collidepoint(mouse_pos)
         
-        shadow_rect = pygame.Rect(back_rect.x + 4, back_rect.y + 4, back_rect.width, back_rect.height)
-        pygame.draw.rect(self.screen, (0, 0, 0, 40), shadow_rect, border_radius=12)
-        
         if back_hovered:
-            pygame.draw.rect(self.screen, (70, 120, 255), back_rect, border_radius=12)
-            pygame.draw.rect(self.screen, GOLD, back_rect, 3, border_radius=12)
+            pygame.draw.rect(self.screen, (50, 100, 255), back_rect, border_radius=10)
         else:
-            pygame.draw.rect(self.screen, BLUE, back_rect, border_radius=12)
-            pygame.draw.rect(self.screen, WHITE, back_rect, 2, border_radius=12)
-        
-        inner_rect = pygame.Rect(back_rect.x + 3, back_rect.y + 3, back_rect.width - 6, back_rect.height - 6)
-        pygame.draw.rect(self.screen, (0, 0, 0, 20), inner_rect, 2, border_radius=10)
+            pygame.draw.rect(self.screen, BLUE, back_rect, border_radius=10)
+        pygame.draw.rect(self.screen, WHITE, back_rect, 2, border_radius=10)
         
         back_text = self.font.render("返回", True, WHITE)
         back_text_rect = back_text.get_rect(center=back_rect.center)
-        
-        text_shadow = self.font.render("返回", True, (0, 0, 0, 50))
-        self.screen.blit(text_shadow, (back_text_rect.x + 1, back_text_rect.y + 1))
         self.screen.blit(back_text, back_text_rect)
         self.back_button = back_rect
         

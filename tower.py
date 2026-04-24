@@ -83,21 +83,22 @@ class Projectile:
     def apply_damage(self, current_time):
         result = {"enemies": [], "gold_earned": 0, "is_decoration": False}
         
-        if hasattr(self.target, 'take_damage'):
-            self.target.take_damage(self.damage, self.element)
-            result["enemies"].append(self.target)
-            
-            if self.slow_effect and self.slow_duration:
-                self.target.apply_slow(self.slow_effect, self.slow_duration, current_time)
-            
-            if self.poison_damage > 0 and self.poison_duration > 0:
-                self.target.apply_poison(self.poison_damage, self.poison_duration, current_time)
-            
-            if self.splash_radius > 0:
-                from enemy import Enemy
-                pass
+        if self.is_enemy_target():
+            if hasattr(self.target, 'take_damage'):
+                self.target.take_damage(self.damage, self.element)
+                result["enemies"].append(self.target)
+                
+                if self.slow_effect and self.slow_duration:
+                    self.target.apply_slow(self.slow_effect, self.slow_duration, current_time)
+                
+                if self.poison_damage > 0 and self.poison_duration > 0:
+                    self.target.apply_poison(self.poison_damage, self.poison_duration, current_time)
+                
+                if self.splash_radius > 0:
+                    from enemy import Enemy
+                    pass
         
-        elif hasattr(self.target, 'grid_x') and hasattr(self.target, 'grid_y'):
+        elif self.is_decoration_target():
             result["is_decoration"] = True
             result["gold_earned"] = 0
         
