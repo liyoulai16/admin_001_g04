@@ -238,8 +238,13 @@ class SkillManager:
             if remaining > 0:
                 self.cooldowns[skill_type] = current_time + remaining
     
-    def set_battle_wave(self, in_wave):
-        self.in_battle_wave = in_wave
+    def set_battle_wave(self, in_wave, current_time=0):
+        if in_wave and not self.in_battle_wave:
+            self.in_battle_wave = True
+            self.resume_cooldowns(current_time)
+        elif not in_wave and self.in_battle_wave:
+            self.in_battle_wave = False
+            self.pause_cooldowns(current_time)
     
     def activate_skill(self, skill_type, current_time, game):
         if skill_type == "freeze":
@@ -291,6 +296,9 @@ class SkillManager:
             self.meteors.append(meteor)
     
     def get_cooldown_remaining(self, skill_type, current_time):
+        if self.is_paused or not self.in_battle_wave:
+            return max(0, self.cooldown_remaining.get(skill_type, 0))
+        
         if skill_type in self.cooldowns:
             remaining = self.cooldowns[skill_type] - current_time
             return max(0, remaining)
