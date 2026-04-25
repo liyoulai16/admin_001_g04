@@ -376,7 +376,7 @@ class TowerDefenseGame:
         self.wave_start_time = pygame.time.get_ticks()
         self.enemies_to_spawn = self.get_wave_enemies(self.wave)
         self.last_enemy_spawn = 0
-        self.skill_manager.set_battle_wave(True)
+        self.skill_manager.set_battle_wave(True, self.wave_start_time)
     
     def get_wave_enemies(self, wave_num):
         enemies = []
@@ -433,7 +433,7 @@ class TowerDefenseGame:
             # 检查波次是否结束
             if not self.enemies_to_spawn and len(self.enemy_spawner.enemies) == 0:
                 self.wave_in_progress = False
-                self.skill_manager.set_battle_wave(False)
+                self.skill_manager.set_battle_wave(False, current_time)
                 self.wave += 1
                 
                 # 检查是否完成当前关卡
@@ -745,50 +745,19 @@ class TowerDefenseGame:
         
         mouse_pos = pygame.mouse.get_pos()
         
-        achievement_btn_width = 120
-        achievement_btn_height = 50
-        self.achievement_button = pygame.Rect(
-            SCREEN_WIDTH - achievement_btn_width - 20,
-            20,
-            achievement_btn_width,
-            achievement_btn_height
-        )
-        achievement_hovered = self.achievement_button.collidepoint(mouse_pos)
-        
-        if achievement_hovered:
-            pygame.draw.rect(self.screen, (180, 140, 0), self.achievement_button, border_radius=10)
-            pygame.draw.rect(self.screen, GOLD, self.achievement_button, 3, border_radius=10)
-        else:
-            pygame.draw.rect(self.screen, (120, 100, 30), self.achievement_button, border_radius=10)
-            pygame.draw.rect(self.screen, DARK_GOLD, self.achievement_button, 2, border_radius=10)
-        
-        achievement_font = get_chinese_font(22)
-        achievement_text = achievement_font.render("成就 🏆", True, YELLOW)
-        achievement_text_rect = achievement_text.get_rect(center=self.achievement_button.center)
-        self.screen.blit(achievement_text, achievement_text_rect)
-        
-        unlocked_count = len(self.unlocked_achievements)
-        total_count = len(ACHIEVEMENTS)
-        progress_font = get_chinese_font(16)
-        progress_text = progress_font.render(f"{unlocked_count}/{total_count}", True, WHITE)
-        progress_rect = progress_text.get_rect(
-            centerx=self.achievement_button.centerx,
-            top=self.achievement_button.bottom + 5
-        )
-        pygame.draw.rect(self.screen, (40, 40, 60, 180), progress_rect.inflate(10, 4), border_radius=5)
-        self.screen.blit(progress_text, progress_rect)
-        
         btn_width = 280
         btn_height = 80
         btn_spacing = 40
-        total_height = btn_height * 2 + btn_spacing
+        total_height = btn_height * 3 + btn_spacing * 2
         start_y = SCREEN_HEIGHT // 2 - total_height // 2 + 50
         
         self.start_button = pygame.Rect(SCREEN_WIDTH // 2 - btn_width // 2, start_y, btn_width, btn_height)
         self.instructions_button = pygame.Rect(SCREEN_WIDTH // 2 - btn_width // 2, start_y + btn_height + btn_spacing, btn_width, btn_height)
+        self.achievement_button = pygame.Rect(SCREEN_WIDTH // 2 - btn_width // 2, start_y + (btn_height + btn_spacing) * 2, btn_width, btn_height)
         
         start_hovered = self.start_button.collidepoint(mouse_pos)
         instructions_hovered = self.instructions_button.collidepoint(mouse_pos)
+        achievement_hovered = self.achievement_button.collidepoint(mouse_pos)
         
         if start_hovered:
             pygame.draw.rect(self.screen, (0, 200, 0), self.start_button, border_radius=15)
@@ -811,6 +780,20 @@ class TowerDefenseGame:
         inst_btn_text = self.font.render("游戏说明", True, WHITE)
         inst_btn_rect = inst_btn_text.get_rect(center=self.instructions_button.center)
         self.screen.blit(inst_btn_text, inst_btn_rect)
+        
+        if achievement_hovered:
+            pygame.draw.rect(self.screen, (180, 140, 0), self.achievement_button, border_radius=15)
+            pygame.draw.rect(self.screen, GOLD, self.achievement_button, 4, border_radius=15)
+        else:
+            pygame.draw.rect(self.screen, (120, 100, 30), self.achievement_button, border_radius=15)
+            pygame.draw.rect(self.screen, WHITE, self.achievement_button, 3, border_radius=15)
+        
+        achievement_font = get_chinese_font(32)
+        unlocked_count = len(self.unlocked_achievements)
+        total_count = len(ACHIEVEMENTS)
+        achievement_text = achievement_font.render(f"成就 ({unlocked_count}/{total_count}) 🏆", True, YELLOW)
+        achievement_text_rect = achievement_text.get_rect(center=self.achievement_button.center)
+        self.screen.blit(achievement_text, achievement_text_rect)
         
         if self.has_saved_game():
             tip_font = get_chinese_font(18)
@@ -964,22 +947,22 @@ class TowerDefenseGame:
                 pygame.draw.rect(self.screen, (60, 60, 70), a_rect, 2, border_radius=10)
                 
                 lock_icon_font = get_chinese_font(36)
-                lock_icon_text = lock_icon_font.render("🔒", True, (80, 80, 100))
+                lock_icon_text = lock_icon_font.render(ACHIEVEMENT_ICONS.get(achievement["icon"], "⭐"), True, (60, 60, 80))
                 lock_icon_rect = lock_icon_text.get_rect(center=(a_x + 35, a_y + achievement_height // 2))
                 self.screen.blit(lock_icon_text, lock_icon_rect)
                 
                 name_font = get_chinese_font(20)
-                name_text = name_font.render("???", True, (120, 120, 140))
+                name_text = name_font.render(achievement["name"], True, (150, 150, 170))
                 name_rect = name_text.get_rect(topleft=(a_x + 70, a_y + 25))
                 self.screen.blit(name_text, name_rect)
                 
                 desc_font = get_chinese_font(16)
-                desc_text = desc_font.render("继续游戏以解锁", True, (100, 100, 120))
+                desc_text = desc_font.render(achievement["description"], True, (120, 120, 140))
                 desc_rect = desc_text.get_rect(topleft=(a_x + 70, a_y + 50))
                 self.screen.blit(desc_text, desc_rect)
                 
                 status_font = get_chinese_font(14)
-                status_text = status_font.render("未解锁", True, (120, 120, 140))
+                status_text = status_font.render("未解锁 🔒", True, (180, 100, 100))
                 status_rect = status_text.get_rect(topleft=(a_x + 70, a_y + 75))
                 self.screen.blit(status_text, status_rect)
         
