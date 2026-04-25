@@ -241,10 +241,18 @@ class SkillManager:
     def set_battle_wave(self, in_wave, current_time=0):
         if in_wave and not self.in_battle_wave:
             self.in_battle_wave = True
-            self.resume_cooldowns(current_time)
+            for skill_type in list(self.cooldown_remaining.keys()):
+                remaining = self.cooldown_remaining.get(skill_type, 0)
+                if remaining > 0:
+                    self.cooldowns[skill_type] = current_time + remaining
         elif not in_wave and self.in_battle_wave:
             self.in_battle_wave = False
-            self.pause_cooldowns(current_time)
+            for skill_type in list(self.cooldowns.keys()):
+                remaining = self.cooldowns[skill_type] - current_time
+                if remaining > 0:
+                    self.cooldown_remaining[skill_type] = remaining
+                else:
+                    self.cooldown_remaining[skill_type] = 0
     
     def activate_skill(self, skill_type, current_time, game):
         if skill_type == "freeze":
