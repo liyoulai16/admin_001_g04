@@ -143,34 +143,34 @@ class UI:
         
         hud_font = get_chinese_font(22)
         
-        gold_icon_rect = pygame.Rect(25, ui_start_y + 4, 100, 30)
+        gold_icon_rect = pygame.Rect(20, ui_start_y + 4, 130, 30)
         self.draw_3d_panel(screen, gold_icon_rect, (50, 45, 30), (80, 70, 50))
         gold_text = hud_font.render(f"金币: {self.game.gold}", True, YELLOW)
-        screen.blit(gold_text, (35, ui_start_y + 9))
+        screen.blit(gold_text, (30, ui_start_y + 9))
         
-        lives_icon_rect = pygame.Rect(175, ui_start_y + 4, 90, 30)
+        lives_icon_rect = pygame.Rect(180, ui_start_y + 4, 110, 30)
         self.draw_3d_panel(screen, lives_icon_rect, (50, 30, 30), (100, 50, 50))
         lives_text = hud_font.render(f"生命: {self.game.lives}", True, RED)
-        screen.blit(lives_text, (185, ui_start_y + 9))
+        screen.blit(lives_text, (190, ui_start_y + 9))
         
         max_waves = self.game.get_max_waves_for_level()
-        wave_icon_rect = pygame.Rect(325, ui_start_y + 4, 120, 30)
+        wave_icon_rect = pygame.Rect(320, ui_start_y + 4, 140, 30)
         self.draw_3d_panel(screen, wave_icon_rect, (40, 40, 55), (70, 70, 90))
         wave_text = hud_font.render(f"波次: {self.game.wave}/{max_waves}", True, WHITE)
-        screen.blit(wave_text, (335, ui_start_y + 9))
+        screen.blit(wave_text, (330, ui_start_y + 9))
         
-        level_icon_rect = pygame.Rect(475, ui_start_y + 4, 110, 30)
+        level_icon_rect = pygame.Rect(490, ui_start_y + 4, 120, 30)
         self.draw_3d_panel(screen, level_icon_rect, (30, 40, 50), (50, 80, 100))
         level_text = hud_font.render(f"关卡: {self.game.current_level}/{MAX_LEVELS}", True, CYAN)
-        screen.blit(level_text, (485, ui_start_y + 9))
+        screen.blit(level_text, (500, ui_start_y + 9))
         
-        score_icon_rect = pygame.Rect(625, ui_start_y + 4, 110, 30)
+        score_icon_rect = pygame.Rect(640, ui_start_y + 4, 120, 30)
         self.draw_3d_panel(screen, score_icon_rect, (30, 50, 30), (50, 100, 50))
         score_text = hud_font.render(f"得分: {self.game.score}", True, GREEN)
-        screen.blit(score_text, (635, ui_start_y + 9))
+        screen.blit(score_text, (650, ui_start_y + 9))
         
         if self.game.game_speed != GAME_SPEEDS["normal"]:
-            speed_icon_rect = pygame.Rect(795, ui_start_y + 4, 80, 30)
+            speed_icon_rect = pygame.Rect(800, ui_start_y + 4, 100, 30)
             if self.game.game_speed == GAME_SPEEDS["double"]:
                 speed_label = "2x速度"
                 speed_color = YELLOW
@@ -188,7 +188,7 @@ class UI:
                 border_color = (140, 40, 40)
             self.draw_3d_panel(screen, speed_icon_rect, bg_color, border_color)
             speed_text = hud_font.render(speed_label, True, speed_color)
-            screen.blit(speed_text, (805, ui_start_y + 9))
+            screen.blit(speed_text, (810, ui_start_y + 9))
         
         if self.game.paused:
             pause_bg_rect = pygame.Rect(SCREEN_WIDTH // 2 - 160, 40, 320, 45)
@@ -979,6 +979,107 @@ class UI:
             
             status_text = self.small_font.render(" ".join(status_texts), True, (200, 200, 200))
             screen.blit(status_text, (info_x + 15, info_y + 220 if enemy.element else info_y + 180))
+    
+    def draw_tower_inspect_info(self, screen, tower):
+        info_width = 280
+        info_height = 320
+        info_x = 15
+        info_y = 95
+        
+        info_rect = pygame.Rect(info_x, info_y, info_width, info_height)
+        
+        info_glow = pygame.Surface((info_width + 16, info_height + 16), pygame.SRCALPHA)
+        for glow_layer in range(3, 0, -1):
+            glow_alpha = 15 + glow_layer * 5
+            pygame.draw.rect(info_glow, tower.color + (glow_alpha,), 
+                           (8 - glow_layer, 8 - glow_layer, 
+                            info_width + glow_layer * 2, info_height + glow_layer * 2), 
+                           border_radius=12 + glow_layer)
+        screen.blit(info_glow, (info_x - 8, info_y - 8))
+        
+        self.draw_3d_panel(screen, info_rect, (45, 45, 60), GOLD)
+        
+        inner_rect = pygame.Rect(info_x + 8, info_y + 8, info_width - 16, 35)
+        self.draw_3d_panel(screen, inner_rect, (35, 35, 50), (70, 70, 90))
+        
+        name_text = self.font.render(f"{tower.name} Lv.{tower.level}", True, WHITE)
+        screen.blit(name_text, (info_x + 15, info_y + 15))
+        
+        stats_rect = pygame.Rect(info_x + 8, info_y + 48, info_width - 16, 85)
+        self.draw_3d_panel(screen, stats_rect, (40, 40, 55), (70, 70, 85))
+        
+        damage_text = self.small_font.render(f"伤害: {tower.damage}", True, WHITE)
+        screen.blit(damage_text, (info_x + 15, info_y + 55))
+        
+        range_text = self.small_font.render(f"攻击范围: {tower.range}", True, WHITE)
+        screen.blit(range_text, (info_x + 15, info_y + 80))
+        
+        fire_rate_text = self.small_font.render(f"攻击间隔: {tower.fire_rate}ms", True, WHITE)
+        screen.blit(fire_rate_text, (info_x + 15, info_y + 105))
+        
+        if tower.element:
+            element_rect = pygame.Rect(info_x + 8, info_y + 138, info_width - 16, 35)
+            self.draw_3d_panel(screen, element_rect, (40, 35, 55), (70, 60, 85))
+            
+            element_name = {
+                "fire": "火元素 (克制土元素)",
+                "water": "水元素 (克制火元素)",
+                "earth": "土元素 (克制风元素)",
+                "air": "风元素 (克制水元素)"
+            }.get(tower.element, tower.element)
+            
+            element_text = self.small_font.render(f"元素属性: {element_name}", True, ELEMENT_COLORS[tower.element])
+            screen.blit(element_text, (info_x + 15, info_y + 145))
+        
+        special_features = []
+        base_config = TOWER_TYPES.get(tower.tower_type, {})
+        
+        if tower.tower_type == "water":
+            special_features.append(f"• 减速效果: 减缓敌人{int((1 - base_config.get('slow_effect', 0.5)) * 100)}%速度")
+            special_features.append(f"• 减速持续: {base_config.get('slow_duration', 2000)}ms")
+        elif tower.tower_type == "ice":
+            special_features.append(f"• 强力减速: 减缓敌人{int((1 - base_config.get('slow_effect', 0.3)) * 100)}%速度")
+            special_features.append(f"• 减速持续: {base_config.get('slow_duration', 4000)}ms")
+        elif tower.tower_type == "air":
+            special_features.append(f"• 连锁攻击: 额外攻击{base_config.get('chain_count', 2)}个敌人")
+        elif tower.tower_type == "laser":
+            special_features.append("• 穿透伤害: 攻击一条直线上的所有敌人")
+        elif tower.tower_type == "poison":
+            special_features.append(f"• 中毒效果: 每{base_config.get('poison_duration', 3000)}ms内持续掉血")
+            special_features.append(f"• 中毒伤害: 每秒{base_config.get('poison_damage', 5)}点")
+        elif tower.tower_type == "multi":
+            special_features.append(f"• 多重攻击: 同时攻击{base_config.get('arrow_count', 3)}个目标")
+        elif tower.tower_type == "sun":
+            special_features.append(f"• 范围攻击: 攻击半径{base_config.get('aoe_radius', 60)}内所有敌人")
+        elif tower.tower_type == "cannon":
+            special_features.append(f"• 溅射伤害: 击中后伤害半径{base_config.get('splash_radius', 50)}内敌人")
+            special_features.append(f"• 溅射比例: {int(base_config.get('splash_damage', 0.5) * 100)}%主伤害")
+        elif tower.tower_type == "arrow":
+            special_features.append("• 基础防御塔: 射速快，适合初期使用")
+        elif tower.tower_type == "crystal":
+            special_features.append("• 高伤害单体攻击: 适合对付高血量敌人")
+        
+        if special_features:
+            special_rect = pygame.Rect(info_x + 8, info_y + 178 if tower.element else info_y + 138, 
+                                     info_width - 16, 35 + len(special_features) * 24)
+            self.draw_3d_panel(screen, special_rect, (50, 40, 60), (90, 70, 100))
+            
+            special_title = self.small_font.render("特殊能力:", True, YELLOW)
+            screen.blit(special_title, (info_x + 15, info_y + 185 if tower.element else info_y + 145))
+            
+            for i, feature in enumerate(special_features):
+                feature_text = self.tiny_font.render(feature, True, (200, 200, 220))
+                screen.blit(feature_text, (info_x + 25, info_y + 210 + i * 24 if tower.element else info_y + 170 + i * 24))
+        
+        upgrade_rect = pygame.Rect(info_x + 8, info_y + info_height - 48, info_width - 16, 35)
+        self.draw_3d_panel(screen, upgrade_rect, (45, 45, 55), (70, 70, 85))
+        
+        sell_value = int(base_config.get("cost", 0) * 0.5)
+        if tower.can_upgrade():
+            info_text = self.small_font.render(f"升级需: {tower.get_upgrade_cost()}金 | 出售得: +{sell_value}金", True, WHITE)
+        else:
+            info_text = self.small_font.render(f"已达最高等级 | 出售得: +{sell_value}金", True, YELLOW)
+        screen.blit(info_text, (info_x + 15, info_y + info_height - 40))
     
     def handle_click(self, pos):
         for btn in self.tower_buttons:
