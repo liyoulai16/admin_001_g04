@@ -80,6 +80,9 @@ class TowerDefenseGame:
         # 查看属性的敌人（右键点击）
         self.inspected_enemy = None
         
+        # 查看属性的防御塔（右键点击）
+        self.inspected_tower = None
+        
         # 成就系统
         self.unlocked_achievements = []
         self.total_gold_earned = 0
@@ -552,6 +555,10 @@ class TowerDefenseGame:
         if self.inspected_enemy and self.inspected_enemy.health > 0:
             self.ui.draw_enemy_info(self.screen, self.inspected_enemy)
         
+        # 绘制防御塔属性面板
+        if self.inspected_tower:
+            self.ui.draw_tower_inspect_info(self.screen, self.inspected_tower)
+        
         # 绘制选中状态
         if self.selected_tower_type:
             mouse_pos = pygame.mouse.get_pos()
@@ -728,6 +735,49 @@ class TowerDefenseGame:
         pygame.draw.ellipse(temp_surf, cloud_color, (0, 0, width, height))
         self.screen.blit(temp_surf, (x, y))
     
+    def draw_menu_3d_button(self, rect, base_color, is_hovered, is_pressed=False):
+        shadow_offset = 4
+        highlight_color = tuple(min(c + 50, 255) for c in base_color)
+        shadow_color = tuple(max(c - 40, 0) for c in base_color)
+        
+        button_shadow_surf = pygame.Surface((rect.width + 8, rect.height + 8), pygame.SRCALPHA)
+        pygame.draw.rect(button_shadow_surf, (0, 0, 0, 80), 
+                        (4 + shadow_offset, 4 + shadow_offset, rect.width, rect.height), 
+                        border_radius=15)
+        self.screen.blit(button_shadow_surf, (rect.x - 4, rect.y - 4))
+        
+        if is_hovered:
+            hover_color = tuple(min(c + 30, 255) for c in base_color)
+            pygame.draw.rect(self.screen, hover_color, rect, border_radius=15)
+            pygame.draw.rect(self.screen, GOLD, rect, 4, border_radius=15)
+        else:
+            pygame.draw.rect(self.screen, base_color, rect, border_radius=15)
+            pygame.draw.rect(self.screen, WHITE, rect, 3, border_radius=15)
+        
+        inner_offset = 3
+        inner_rect = pygame.Rect(rect.x + inner_offset, rect.y + inner_offset, 
+                                 rect.width - inner_offset * 2, rect.height - inner_offset * 2)
+        
+        if is_pressed:
+            inner_highlight = tuple(min(c + 15, 255) for c in base_color)
+            pygame.draw.rect(self.screen, inner_highlight, inner_rect, border_radius=12)
+        else:
+            inner_highlight = tuple(min(c + 25, 255) for c in base_color)
+            pygame.draw.rect(self.screen, inner_highlight, 
+                           (inner_rect.x + 3, inner_rect.y + 3, inner_rect.width - 6, 5), border_radius=2)
+            pygame.draw.rect(self.screen, inner_highlight, 
+                           (inner_rect.x + 3, inner_rect.y + 3, 5, inner_rect.height - 6), border_radius=2)
+        
+        pygame.draw.rect(self.screen, highlight_color, 
+                        (rect.x + 3, rect.y + 3, rect.width - 6, 5), border_radius=3)
+        pygame.draw.rect(self.screen, highlight_color, 
+                        (rect.x + 3, rect.y + 3, 5, rect.height - 6), border_radius=3)
+        
+        pygame.draw.rect(self.screen, shadow_color, 
+                        (rect.x + 3, rect.y + rect.height - 8, rect.width - 6, 5), border_radius=3)
+        pygame.draw.rect(self.screen, shadow_color, 
+                        (rect.x + rect.width - 8, rect.y + 3, 5, rect.height - 6), border_radius=3)
+    
     def draw_menu(self):
         self.draw_decorative_background()
         
@@ -759,35 +809,17 @@ class TowerDefenseGame:
         instructions_hovered = self.instructions_button.collidepoint(mouse_pos)
         achievement_hovered = self.achievement_button.collidepoint(mouse_pos)
         
-        if start_hovered:
-            pygame.draw.rect(self.screen, (0, 200, 0), self.start_button, border_radius=15)
-            pygame.draw.rect(self.screen, GOLD, self.start_button, 4, border_radius=15)
-        else:
-            pygame.draw.rect(self.screen, GREEN, self.start_button, border_radius=15)
-            pygame.draw.rect(self.screen, WHITE, self.start_button, 3, border_radius=15)
-        
+        self.draw_menu_3d_button(self.start_button, GREEN, start_hovered)
         start_text = self.font.render("开始游戏", True, WHITE)
         start_text_rect = start_text.get_rect(center=self.start_button.center)
         self.screen.blit(start_text, start_text_rect)
         
-        if instructions_hovered:
-            pygame.draw.rect(self.screen, (50, 100, 255), self.instructions_button, border_radius=15)
-            pygame.draw.rect(self.screen, GOLD, self.instructions_button, 4, border_radius=15)
-        else:
-            pygame.draw.rect(self.screen, BLUE, self.instructions_button, border_radius=15)
-            pygame.draw.rect(self.screen, WHITE, self.instructions_button, 3, border_radius=15)
-        
+        self.draw_menu_3d_button(self.instructions_button, BLUE, instructions_hovered)
         inst_btn_text = self.font.render("游戏说明", True, WHITE)
         inst_btn_rect = inst_btn_text.get_rect(center=self.instructions_button.center)
         self.screen.blit(inst_btn_text, inst_btn_rect)
         
-        if achievement_hovered:
-            pygame.draw.rect(self.screen, (180, 140, 0), self.achievement_button, border_radius=15)
-            pygame.draw.rect(self.screen, GOLD, self.achievement_button, 4, border_radius=15)
-        else:
-            pygame.draw.rect(self.screen, (120, 100, 30), self.achievement_button, border_radius=15)
-            pygame.draw.rect(self.screen, WHITE, self.achievement_button, 3, border_radius=15)
-        
+        self.draw_menu_3d_button(self.achievement_button, (120, 100, 30), achievement_hovered)
         achievement_font = get_chinese_font(32)
         unlocked_count = len(self.unlocked_achievements)
         total_count = len(ACHIEVEMENTS)
@@ -982,44 +1014,140 @@ class TowerDefenseGame:
     
     def draw_instructions_popup(self):
         overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
-        overlay.fill((0, 0, 0, 150))
+        overlay.fill((0, 0, 0, 180))
         self.screen.blit(overlay, (0, 0))
         
-        popup_width = 600
-        popup_height = 400
+        popup_width = 850
+        popup_height = 700
         popup_x = SCREEN_WIDTH // 2 - popup_width // 2
         popup_y = SCREEN_HEIGHT // 2 - popup_height // 2
         
         popup_bg = pygame.Rect(popup_x, popup_y, popup_width, popup_height)
-        pygame.draw.rect(self.screen, (40, 40, 60), popup_bg, border_radius=15)
+        pygame.draw.rect(self.screen, (35, 35, 50), popup_bg, border_radius=15)
         pygame.draw.rect(self.screen, GOLD, popup_bg, 3, border_radius=15)
         
-        title_text = self.font.render("游戏说明", True, GOLD)
-        title_rect = title_text.get_rect(center=(SCREEN_WIDTH // 2, popup_y + 30))
+        title_bg_rect = pygame.Rect(popup_x + 20, popup_y + 20, popup_width - 40, 60)
+        pygame.draw.rect(self.screen, (45, 45, 65), title_bg_rect, border_radius=10)
+        pygame.draw.rect(self.screen, (80, 80, 100), title_bg_rect, 2, border_radius=10)
+        
+        title_text = self.font.render("游戏说明", True, WHITE)
+        title_rect = title_text.get_rect(center=(SCREEN_WIDTH // 2, popup_y + 50))
+        
+        title_shadow = self.font.render("游戏说明", True, (50, 50, 60))
+        self.screen.blit(title_shadow, (title_rect.x + 2, title_rect.y + 2))
         self.screen.blit(title_text, title_rect)
         
-        instructions = [
-            "1. 点击底部防御塔图标，然后点击地图空地放置防御塔",
-            "2. 点击技能图标使用特殊技能（有冷却时间）",
-            "3. 点击陷阱图标，然后点击路径放置陷阱",
-            "4. 点击已有防御塔可进行升级或出售",
-            "5. 点击\"开始波次\"按钮开始敌人进攻",
-            "6. 元素克制：火克土、水克火、土克风、风克水",
-            "7. 通关前一关解锁下一关，同时解锁更多防御塔",
-            "8. 按空格键暂停/继续游戏，F键切换游戏速度"
+        content_rect = pygame.Rect(popup_x + 25, popup_y + 90, popup_width - 50, popup_height - 180)
+        pygame.draw.rect(self.screen, (25, 25, 35), content_rect, border_radius=10)
+        pygame.draw.rect(self.screen, (60, 60, 80), content_rect, 1, border_radius=10)
+        
+        section_font = get_chinese_font(20)
+        text_font = get_chinese_font(16)
+        
+        sections = [
+            {
+                "title": "【基础操作】",
+                "items": [
+                    "• 点击底部防御塔图标，然后点击地图空地放置防御塔",
+                    "• 点击已有防御塔可进行升级（最高5级）或出售（获得50%金币）",
+                    "• 点击\"开始波次\"按钮开始敌人进攻，击败所有敌人获得金币奖励",
+                    "• 按空格键暂停/继续游戏，按F键切换游戏速度（1x/2x/3x/4x）"
+                ]
+            },
+            {
+                "title": "【防御塔系统】",
+                "items": [
+                    "• 箭塔：基础防御塔，射速快，适合初期使用",
+                    "• 火焰塔：火元素，高伤害，克制土元素敌人",
+                    "• 寒冰塔：水元素，带减速效果，克制火元素敌人",
+                    "• 岩石塔：土元素，高伤害，克制风元素敌人",
+                    "• 雷电塔：风元素，连锁攻击，克制水元素敌人",
+                    "• 冰冻塔：水元素，强力减速，持续4秒",
+                    "• 毒塔：持续伤害，3秒内持续掉血",
+                    "• 太阳塔：范围攻击，对周围所有敌人造成伤害",
+                    "• 炮塔：溅射伤害，击中目标后伤害周围敌人",
+                    "• 多重箭塔：同时攻击多个目标",
+                    "• 水晶塔：高伤害单体攻击",
+                    "• 激光塔：穿透伤害，对一条直线上的敌人造成伤害"
+                ]
+            },
+            {
+                "title": "【元素克制】",
+                "items": [
+                    "• 火克土：火焰塔对土元素敌人造成双倍伤害",
+                    "• 水克火：寒冰塔对火元素敌人造成双倍伤害",
+                    "• 土克风：岩石塔对风元素敌人造成双倍伤害",
+                    "• 风克水：雷电塔对水元素敌人造成双倍伤害",
+                    "• 克制时伤害x2，被克制时伤害减半"
+                ]
+            },
+            {
+                "title": "【技能系统】",
+                "items": [
+                    "• 全场冰冻：消耗100金币，冰冻所有敌人3秒",
+                    "• 流星雨：消耗150金币，召唤流星对所有敌人造成伤害",
+                    "• 金币雨：消耗50金币，获得100金币奖励",
+                    "• 技能仅在战斗波次中可用，有冷却时间"
+                ]
+            },
+            {
+                "title": "【陷阱系统】",
+                "items": [
+                    "• 尖刺陷阱：放在路径上，敌人经过时受到一次性伤害",
+                    "• 减速陷阱：放在路径上，持续10秒，敌人经过时减速",
+                    "• 陷阱需要放置在敌人路径上，持续一段时间后消失"
+                ]
+            },
+            {
+                "title": "【关卡系统】",
+                "items": [
+                    "• 游戏共30关，每关有固定波次",
+                    "• 通关前一关解锁下一关，同时解锁更多防御塔类型",
+                    "• 星级评价：剩余生命≥80%得3星，≥50%得2星，≥20%得1星",
+                    "• 按S键保存当前游戏进度"
+                ]
+            }
         ]
         
-        for i, instruction in enumerate(instructions):
-            inst_text = self.tiny_font.render(instruction, True, WHITE)
-            self.screen.blit(inst_text, (popup_x + 30, popup_y + 70 + i * 32))
+        y_offset = popup_y + 105
+        max_lines = 27
+        current_lines = 0
+        
+        for section in sections:
+            if current_lines >= max_lines:
+                break
+            
+            section_text = section_font.render(section["title"], True, GOLD)
+            self.screen.blit(section_text, (popup_x + 40, y_offset))
+            y_offset += 28
+            current_lines += 1
+            
+            for item in section["items"]:
+                if current_lines >= max_lines:
+                    break
+                item_text = text_font.render(item, True, (200, 200, 220))
+                self.screen.blit(item_text, (popup_x + 50, y_offset))
+                y_offset += 24
+                current_lines += 1
+            
+            y_offset += 10
         
         self.close_instructions_button = pygame.Rect(
             SCREEN_WIDTH // 2 - 80, 
-            popup_y + popup_height - 70, 
+            popup_y + popup_height - 65, 
             160, 45
         )
-        pygame.draw.rect(self.screen, RED, self.close_instructions_button, border_radius=8)
-        pygame.draw.rect(self.screen, WHITE, self.close_instructions_button, 2, border_radius=8)
+        
+        mouse_pos = pygame.mouse.get_pos()
+        close_hovered = self.close_instructions_button.collidepoint(mouse_pos)
+        
+        if close_hovered:
+            pygame.draw.rect(self.screen, (200, 50, 50), self.close_instructions_button, border_radius=8)
+            pygame.draw.rect(self.screen, GOLD, self.close_instructions_button, 3, border_radius=8)
+        else:
+            pygame.draw.rect(self.screen, RED, self.close_instructions_button, border_radius=8)
+            pygame.draw.rect(self.screen, WHITE, self.close_instructions_button, 2, border_radius=8)
+        
         close_text = self.small_font.render("关闭", True, WHITE)
         close_rect = close_text.get_rect(center=self.close_instructions_button.center)
         self.screen.blit(close_text, close_rect)
@@ -1573,8 +1701,26 @@ class TowerDefenseGame:
                 self.inspected_enemy = None
             else:
                 self.inspected_enemy = clicked_enemy
+            self.inspected_tower = None
+            return
+        
+        clicked_tower = None
+        grid_x = pos[0] // GRID_SIZE
+        grid_y = pos[1] // GRID_SIZE
+        for tower in self.tower_manager.towers:
+            if tower.grid_x == grid_x and tower.grid_y == grid_y:
+                clicked_tower = tower
+                break
+        
+        if clicked_tower:
+            if self.inspected_tower == clicked_tower:
+                self.inspected_tower = None
+            else:
+                self.inspected_tower = clicked_tower
+            self.inspected_enemy = None
         else:
             self.inspected_enemy = None
+            self.inspected_tower = None
     
     def handle_level_complete_click(self, pos):
         if hasattr(self, 'level_complete_next_button') and self.level_complete_next_button:
