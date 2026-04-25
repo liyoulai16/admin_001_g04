@@ -383,8 +383,9 @@ class Tower:
     def uses_projectiles(self):
         return self.tower_type in ["arrow", "multi", "cannon"]
     
-    def fire(self, enemies, current_time, target_decoration=None, game_map=None, targeted_enemy=None, tower_manager=None):
-        if current_time - self.last_fire_time < self.fire_rate:
+    def fire(self, enemies, current_time, target_decoration=None, game_map=None, targeted_enemy=None, tower_manager=None, game_speed=1.0):
+        adjusted_fire_rate = self.fire_rate / game_speed
+        if current_time - self.last_fire_time < adjusted_fire_rate:
             return []
         
         if hasattr(self, 'is_target_decoration') and self.is_target_decoration:
@@ -524,9 +525,9 @@ class Tower:
         
         return {"enemies": affected_enemies, "is_decoration": False}
     
-    def update(self, enemies, current_time, target_decoration=None, game_map=None, targeted_enemy=None, tower_manager=None):
+    def update(self, enemies, current_time, target_decoration=None, game_map=None, targeted_enemy=None, tower_manager=None, game_speed=1.0):
         self.find_target(enemies, target_decoration, game_map, targeted_enemy)
-        return self.fire(enemies, current_time, target_decoration, game_map, targeted_enemy, tower_manager)
+        return self.fire(enemies, current_time, target_decoration, game_map, targeted_enemy, tower_manager, game_speed)
     
     def draw_icon(self, screen):
         center_x = self.grid_x * GRID_SIZE + GRID_SIZE // 2
@@ -1176,10 +1177,10 @@ class TowerManager:
             return True
         return False
     
-    def update(self, enemies, current_time, target_decoration=None, game_map=None, targeted_enemy=None):
+    def update(self, enemies, current_time, target_decoration=None, game_map=None, targeted_enemy=None, game_speed=1.0):
         total_gold_earned = 0
         for tower in self.towers:
-            result = tower.update(enemies, current_time, target_decoration, game_map, targeted_enemy, self)
+            result = tower.update(enemies, current_time, target_decoration, game_map, targeted_enemy, self, game_speed)
             if isinstance(result, dict) and result.get("is_decoration"):
                 total_gold_earned += result.get("gold_earned", 0)
         

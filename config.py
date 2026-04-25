@@ -545,6 +545,11 @@ DECORATION_CONFIG = {
     }
 }
 
+# 金币掉落配置
+GOLD_DROP_INTERVAL = 5000
+GOLD_DROP_AMOUNT = 5
+GOLD_DROP_SIZE = 20
+
 # 成就配置
 ACHIEVEMENTS = {
     "first_win": {

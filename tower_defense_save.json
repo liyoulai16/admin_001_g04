@@ -1,8 +1,16 @@
 {
-    "highest_unlocked_level": 6,
+    "highest_unlocked_level": 7,
     "current_map_index": 0,
     "level_stars": {
         "1": 3,
-        "5": 3
-    }
+        "5": 3,
+        "6": 3
+    },
+    "unlocked_achievements": [
+        "first_win",
+        "perfect_level",
+        "gold_hunter",
+        "enemy_slayer",
+        "speed_demon"
+    ]
 }
