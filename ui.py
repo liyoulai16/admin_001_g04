@@ -564,6 +564,56 @@ class UI:
                 name_rect = name_text.get_rect(center=(btn["rect"].centerx, btn["rect"].y + 8))
                 screen.blit(name_text, name_rect)
     
+    def draw_skill_cooldown_circle(self, screen, rect, cooldown_ratio, config):
+        center_x = rect.centerx
+        center_y = rect.centery
+        radius = min(rect.width, rect.height) // 2 - 5
+        
+        overlay_surf = pygame.Surface((rect.width, rect.height), pygame.SRCALPHA)
+        
+        cooldown_surf = pygame.Surface((radius * 2 + 10, radius * 2 + 10), pygame.SRCALPHA)
+        cooldown_center = (radius + 5, radius + 5)
+        
+        angle_start = -90
+        angle_end = angle_start + int(cooldown_ratio * 360)
+        
+        if cooldown_ratio < 1.0:
+            pygame.draw.polygon(cooldown_surf, (0, 0, 0, 180), [
+                cooldown_center,
+                (cooldown_center[0] + radius * math.cos(math.radians(angle_start)),
+                 cooldown_center[1] + radius * math.sin(math.radians(angle_start)))
+            ] + [
+                (cooldown_center[0] + radius * math.cos(math.radians(a)),
+                 cooldown_center[1] + radius * math.sin(math.radians(a)))
+                for a in range(angle_start, angle_end + 1, 5)
+            ])
+        
+        if cooldown_ratio > 0:
+            pygame.draw.arc(cooldown_surf, (255, 255, 255, 100),
+                          (5, 5, radius * 2, radius * 2),
+                          math.radians(angle_start), math.radians(angle_end), 3)
+        
+        overlay_surf.blit(cooldown_surf, 
+                         (rect.width // 2 - radius - 5, 
+                          rect.height // 2 - radius - 5))
+        
+        screen.blit(overlay_surf, (rect.x, rect.y))
+    
+    def draw_skill_glow(self, screen, rect, color, intensity=1.0):
+        glow_surf = pygame.Surface((rect.width + 20, rect.height + 20), pygame.SRCALPHA)
+        
+        for layer in range(5, 0, -1):
+            layer_alpha = int(15 * intensity * (layer / 5))
+            layer_radius = 15 - layer * 2
+            
+            pygame.draw.rect(glow_surf, color + (layer_alpha,),
+                           (layer_radius, layer_radius, 
+                            rect.width + 20 - layer_radius * 2, 
+                            rect.height + 20 - layer_radius * 2),
+                           border_radius=10)
+        
+        screen.blit(glow_surf, (rect.x - 10, rect.y - 10))
+    
     def draw_skill_buttons(self, screen, mouse_pos):
         current_time = pygame.time.get_ticks()
         
@@ -572,28 +622,92 @@ class UI:
             cooldown_remaining = self.game.skill_manager.get_cooldown_remaining(skill_type, current_time)
             config = btn["config"]
             is_hovered = btn["rect"].collidepoint(mouse_pos)
+            in_battle_wave = self.game.skill_manager.in_battle_wave
             
             if cooldown_remaining > 0:
-                self.draw_3d_button(screen, btn["rect"], (80, 80, 80), is_hovered)
+                cooldown_total = config["cooldown"]
+                cooldown_ratio = cooldown_remaining / cooldown_total
+                
+                self.draw_3d_button(screen, btn["rect"], (60, 60, 70), is_hovered)
+                
+                dim_overlay = pygame.Surface((btn["rect"].width, btn["rect"].height), pygame.SRCALPHA)
+                pygame.draw.rect(dim_overlay, (0, 0, 0, 80), 
+                               (0, 0, btn["rect"].width, btn["rect"].height), border_radius=8)
+                screen.blit(dim_overlay, (btn["rect"].x, btn["rect"].y))
+                
                 self.draw_skill_icon(screen, skill_type, btn["rect"], config)
-                cooldown_text = self.font.render(f"{cooldown_remaining // 1000}s", True, WHITE)
+                
+                self.draw_skill_cooldown_circle(screen, btn["rect"], cooldown_ratio, config)
+                
+                cooldown_seconds = cooldown_remaining // 1000
+                cooldown_text = self.font.render(f"{cooldown_seconds}s", True, WHITE)
                 cooldown_rect = cooldown_text.get_rect(center=btn["rect"].center)
-                pygame.draw.rect(screen, (0, 0, 0, 180), cooldown_rect.inflate(10, 10))
+                
+                text_bg_surf = pygame.Surface((cooldown_rect.width + 16, cooldown_rect.height + 8), pygame.SRCALPHA)
+                pygame.draw.rect(text_bg_surf, (0, 0, 0, 160),
+                               (0, 0, cooldown_rect.width + 16, cooldown_rect.height + 8), border_radius=5)
+                pygame.draw.rect(text_bg_surf, (80, 80, 100),
+                               (0, 0, cooldown_rect.width + 16, cooldown_rect.height + 8), 2, border_radius=5)
+                screen.blit(text_bg_surf, (cooldown_rect.x - 8, cooldown_rect.y - 4))
+                
                 screen.blit(cooldown_text, cooldown_rect)
-            else:
-                self.draw_3d_button(screen, btn["rect"], config["color"], is_hovered)
+                
+            elif not in_battle_wave:
+                self.draw_3d_button(screen, btn["rect"], (70, 70, 80), is_hovered)
+                
+                lock_overlay = pygame.Surface((btn["rect"].width, btn["rect"].height), pygame.SRCALPHA)
+                pygame.draw.rect(lock_overlay, (50, 50, 60, 120), 
+                               (0, 0, btn["rect"].width, btn["rect"].height), border_radius=8)
+                screen.blit(lock_overlay, (btn["rect"].x, btn["rect"].y))
+                
                 self.draw_skill_icon(screen, skill_type, btn["rect"], config)
-                cost_text = self.tiny_font.render(str(config["cost"]) + "金", True, WHITE)
-                cost_rect = cost_text.get_rect(center=(btn["rect"].centerx, btn["rect"].bottom - 8))
+                
+                lock_text = self.small_font.render("🔒", True, (150, 150, 150))
+                lock_rect = lock_text.get_rect(center=btn["rect"].center)
+                screen.blit(lock_text, lock_rect)
+                
+                locked_text = self.tiny_font.render("等待战斗", True, (180, 180, 180))
+                locked_rect = locked_text.get_rect(center=(btn["rect"].centerx, btn["rect"].bottom - 8))
+                screen.blit(locked_text, locked_rect)
+                
+            else:
+                if is_hovered:
+                    self.draw_skill_glow(screen, btn["rect"], config["color"], intensity=1.5)
+                
+                self.draw_3d_button(screen, btn["rect"], config["color"], is_hovered)
+                
+                if is_hovered:
+                    pulse_surf = pygame.Surface((btn["rect"].width, btn["rect"].height), pygame.SRCALPHA)
+                    pulse = (math.sin(pygame.time.get_ticks() / 200) + 1) / 2
+                    pulse_alpha = int(40 * pulse)
+                    pygame.draw.rect(pulse_surf, (255, 255, 255, pulse_alpha),
+                                   (0, 0, btn["rect"].width, btn["rect"].height), border_radius=8)
+                    screen.blit(pulse_surf, (btn["rect"].x, btn["rect"].y))
+                
+                self.draw_skill_icon(screen, skill_type, btn["rect"], config)
+                
+                cost_bg_rect = pygame.Rect(btn["rect"].centerx - 25, btn["rect"].bottom - 18, 50, 16)
+                pygame.draw.rect(screen, (40, 40, 50, 200), cost_bg_rect, border_radius=4)
+                pygame.draw.rect(screen, (100, 90, 50), cost_bg_rect, 1, border_radius=4)
+                
+                cost_text = self.tiny_font.render(str(config["cost"]) + "金", True, YELLOW)
+                cost_rect = cost_text.get_rect(center=(btn["rect"].centerx, btn["rect"].bottom - 12))
                 screen.blit(cost_text, cost_rect)
             
-            if is_hovered and cooldown_remaining <= 0:
+            if is_hovered and cooldown_remaining <= 0 and in_battle_wave:
                 pygame.draw.rect(screen, GOLD, btn["rect"], 3, border_radius=8)
+            elif is_hovered:
+                pygame.draw.rect(screen, (120, 120, 140), btn["rect"], 2, border_radius=8)
             else:
                 pygame.draw.rect(screen, (80, 80, 90), btn["rect"], 2, border_radius=8)
             
-            if cooldown_remaining <= 0:
-                name_text = self.tiny_font.render(config["name"], True, WHITE)
+            if cooldown_remaining <= 0 and in_battle_wave:
+                name_bg_rect = pygame.Rect(btn["rect"].centerx - 35, btn["rect"].y + 3, 70, 14)
+                pygame.draw.rect(screen, (30, 30, 40, 180), name_bg_rect, border_radius=3)
+                pygame.draw.rect(screen, (60, 60, 80), name_bg_rect, 1, border_radius=3)
+                
+                name_font = get_chinese_font(14)
+                name_text = name_font.render(config["name"], True, WHITE)
                 name_rect = name_text.get_rect(center=(btn["rect"].centerx, btn["rect"].y + 8))
                 screen.blit(name_text, name_rect)
     
@@ -878,7 +992,8 @@ class UI:
         current_time = pygame.time.get_ticks()
         for btn in self.skill_buttons:
             if btn["rect"].collidepoint(pos):
-                self.game.skill_manager.use_skill(btn["type"], current_time, self.game.gold, self.game)
+                if self.game.skill_manager.use_skill(btn["type"], current_time, self.game.gold, self.game):
+                    self.game.total_skills_used += 1
                 return
         
         for btn in self.trap_buttons:

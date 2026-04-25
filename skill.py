@@ -185,12 +185,19 @@ class Meteor:
 class SkillManager:
     def __init__(self):
         self.cooldowns = {}
+        self.cooldown_remaining = {}
         self.active_effects = []
         self.meteors = []
+        self.is_paused = False
+        self.pause_time = 0
+        self.in_battle_wave = False
     
     def use_skill(self, skill_type, current_time, gold, game):
         config = SKILLS.get(skill_type)
         if not config:
+            return False
+        
+        if not self.in_battle_wave:
             return False
         
         if skill_type in self.cooldowns:
@@ -202,10 +209,37 @@ class SkillManager:
         
         game.gold -= config["cost"]
         self.cooldowns[skill_type] = current_time + config["cooldown"]
+        self.cooldown_remaining[skill_type] = config["cooldown"]
         
         self.activate_skill(skill_type, current_time, game)
         
         return True
+    
+    def pause_cooldowns(self, current_time):
+        if self.is_paused:
+            return
+        self.is_paused = True
+        self.pause_time = current_time
+        
+        for skill_type in self.cooldowns:
+            remaining = self.cooldowns[skill_type] - current_time
+            if remaining > 0:
+                self.cooldown_remaining[skill_type] = remaining
+            else:
+                self.cooldown_remaining[skill_type] = 0
+    
+    def resume_cooldowns(self, current_time):
+        if not self.is_paused:
+            return
+        self.is_paused = False
+        
+        for skill_type in self.cooldown_remaining:
+            remaining = self.cooldown_remaining.get(skill_type, 0)
+            if remaining > 0:
+                self.cooldowns[skill_type] = current_time + remaining
+    
+    def set_battle_wave(self, in_wave):
+        self.in_battle_wave = in_wave
     
     def activate_skill(self, skill_type, current_time, game):
         if skill_type == "freeze":
