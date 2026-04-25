@@ -569,8 +569,9 @@ class TowerDefenseGame:
         if self.wave_in_progress:
             self.spawn_enemy()
             
-            # 生成掉落金币
-            if current_time - self.last_gold_drop_time >= GOLD_DROP_INTERVAL:
+            # 生成掉落金币（根据游戏速度调整间隔）
+            adjusted_interval = GOLD_DROP_INTERVAL / self.game_speed
+            if current_time - self.last_gold_drop_time >= adjusted_interval:
                 self.spawn_gold(current_time)
             
             # 检查波次是否结束
@@ -1114,15 +1115,15 @@ class TowerDefenseGame:
                     pulse = (math.sin(current_time / 300) + 1) / 2
                     pulse_alpha = int(20 * pulse)
                     hover_glow = pygame.Surface((achievement_width + 10, achievement_height + 10), pygame.SRCALPHA)
-                    pygame.draw.rect(hover_glow, achievement["color"] + (pulse_alpha + 30,),
+                    pygame.draw.rect(hover_glow, GOLD + (pulse_alpha + 30,),
                                    (5, 5, achievement_width, achievement_height), border_radius=10)
                     self.screen.blit(hover_glow, (a_x - 5, a_y - 5))
                 
                 pygame.draw.rect(self.screen, (50, 50, 70), a_rect, border_radius=10)
-                pygame.draw.rect(self.screen, achievement["color"], a_rect, 2, border_radius=10)
+                pygame.draw.rect(self.screen, GOLD, a_rect, 2, border_radius=10)
                 
                 icon_font = get_chinese_font(36)
-                icon_text = icon_font.render(ACHIEVEMENT_ICONS.get(achievement["icon"], "⭐"), True, achievement["color"])
+                icon_text = icon_font.render(ACHIEVEMENT_ICONS.get(achievement["icon"], "⭐"), True, GOLD)
                 icon_rect = icon_text.get_rect(center=(a_x + 32, a_y + achievement_height // 2))
                 self.screen.blit(icon_text, icon_rect)
                 
