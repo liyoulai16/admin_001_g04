@@ -826,27 +826,17 @@ class TowerDefenseGame:
         
         panel_rect = pygame.Rect(panel_x, panel_y, panel_width, panel_height)
         
-        panel_glow = pygame.Surface((panel_width + 20, panel_height + 20), pygame.SRCALPHA)
-        for glow_layer in range(4, 0, -1):
-            glow_alpha = 10 + glow_layer * 5
-            pygame.draw.rect(panel_glow, (255, 215, 0, glow_alpha),
-                           (glow_layer, glow_layer, 
-                            panel_width + (4 - glow_layer) * 2, 
-                            panel_height + (4 - glow_layer) * 2),
-                           border_radius=15)
-        self.screen.blit(panel_glow, (panel_x - 10, panel_y - 10))
-        
         pygame.draw.rect(self.screen, (35, 35, 50), panel_rect, border_radius=15)
         pygame.draw.rect(self.screen, (80, 80, 100), panel_rect, 3, border_radius=15)
         
         title_bg_rect = pygame.Rect(panel_x + 20, panel_y + 20, panel_width - 40, 60)
         pygame.draw.rect(self.screen, (45, 45, 65), title_bg_rect, border_radius=10)
-        pygame.draw.rect(self.screen, GOLD, title_bg_rect, 2, border_radius=10)
+        pygame.draw.rect(self.screen, (80, 80, 100), title_bg_rect, 2, border_radius=10)
         
-        title_text = self.font.render("成就系统", True, GOLD)
+        title_text = self.font.render("成就系统", True, WHITE)
         title_rect = title_text.get_rect(center=(SCREEN_WIDTH // 2, panel_y + 50))
         
-        title_shadow = self.font.render("成就系统", True, (100, 80, 0))
+        title_shadow = self.font.render("成就系统", True, (50, 50, 60))
         self.screen.blit(title_shadow, (title_rect.x + 2, title_rect.y + 2))
         self.screen.blit(title_text, title_rect)
         
