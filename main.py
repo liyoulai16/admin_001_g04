@@ -34,6 +34,7 @@ class TowerDefenseGame:
         
         # 弹窗状态
         self.show_instructions = False
+        self.instructions_page = 1
         
         # 关卡系统
         self.current_level = 1
@@ -82,6 +83,7 @@ class TowerDefenseGame:
         
         # 查看属性的防御塔（右键点击）
         self.inspected_tower = None
+        self.inspected_tower_type = None
         
         # 成就系统
         self.unlocked_achievements = []
@@ -558,6 +560,8 @@ class TowerDefenseGame:
         # 绘制防御塔属性面板
         if self.inspected_tower:
             self.ui.draw_tower_inspect_info(self.screen, self.inspected_tower)
+        elif self.inspected_tower_type:
+            self.ui.draw_tower_type_inspect_info(self.screen, self.inspected_tower_type)
         
         # 绘制选中状态
         if self.selected_tower_type:
@@ -820,10 +824,7 @@ class TowerDefenseGame:
         self.screen.blit(inst_btn_text, inst_btn_rect)
         
         self.draw_menu_3d_button(self.achievement_button, (120, 100, 30), achievement_hovered)
-        achievement_font = get_chinese_font(32)
-        unlocked_count = len(self.unlocked_achievements)
-        total_count = len(ACHIEVEMENTS)
-        achievement_text = achievement_font.render(f"成就 ({unlocked_count}/{total_count}) 🏆", True, YELLOW)
+        achievement_text = self.font.render("成就", True, WHITE)
         achievement_text_rect = achievement_text.get_rect(center=self.achievement_button.center)
         self.screen.blit(achievement_text, achievement_text_rect)
         
@@ -1037,108 +1038,164 @@ class TowerDefenseGame:
         self.screen.blit(title_shadow, (title_rect.x + 2, title_rect.y + 2))
         self.screen.blit(title_text, title_rect)
         
-        content_rect = pygame.Rect(popup_x + 25, popup_y + 90, popup_width - 50, popup_height - 180)
+        content_rect = pygame.Rect(popup_x + 25, popup_y + 90, popup_width - 50, popup_height - 200)
         pygame.draw.rect(self.screen, (25, 25, 35), content_rect, border_radius=10)
         pygame.draw.rect(self.screen, (60, 60, 80), content_rect, 1, border_radius=10)
         
         section_font = get_chinese_font(20)
         text_font = get_chinese_font(16)
         
-        sections = [
-            {
-                "title": "【基础操作】",
-                "items": [
-                    "• 点击底部防御塔图标，然后点击地图空地放置防御塔",
-                    "• 点击已有防御塔可进行升级（最高5级）或出售（获得50%金币）",
-                    "• 点击\"开始波次\"按钮开始敌人进攻，击败所有敌人获得金币奖励",
-                    "• 按空格键暂停/继续游戏，按F键切换游戏速度（1x/2x/3x/4x）"
-                ]
-            },
-            {
-                "title": "【防御塔系统】",
-                "items": [
-                    "• 箭塔：基础防御塔，射速快，适合初期使用",
-                    "• 火焰塔：火元素，高伤害，克制土元素敌人",
-                    "• 寒冰塔：水元素，带减速效果，克制火元素敌人",
-                    "• 岩石塔：土元素，高伤害，克制风元素敌人",
-                    "• 雷电塔：风元素，连锁攻击，克制水元素敌人",
-                    "• 冰冻塔：水元素，强力减速，持续4秒",
-                    "• 毒塔：持续伤害，3秒内持续掉血",
-                    "• 太阳塔：范围攻击，对周围所有敌人造成伤害",
-                    "• 炮塔：溅射伤害，击中目标后伤害周围敌人",
-                    "• 多重箭塔：同时攻击多个目标",
-                    "• 水晶塔：高伤害单体攻击",
-                    "• 激光塔：穿透伤害，对一条直线上的敌人造成伤害"
-                ]
-            },
-            {
-                "title": "【元素克制】",
-                "items": [
-                    "• 火克土：火焰塔对土元素敌人造成双倍伤害",
-                    "• 水克火：寒冰塔对火元素敌人造成双倍伤害",
-                    "• 土克风：岩石塔对风元素敌人造成双倍伤害",
-                    "• 风克水：雷电塔对水元素敌人造成双倍伤害",
-                    "• 克制时伤害x2，被克制时伤害减半"
-                ]
-            },
-            {
-                "title": "【技能系统】",
-                "items": [
-                    "• 全场冰冻：消耗100金币，冰冻所有敌人3秒",
-                    "• 流星雨：消耗150金币，召唤流星对所有敌人造成伤害",
-                    "• 金币雨：消耗50金币，获得100金币奖励",
-                    "• 技能仅在战斗波次中可用，有冷却时间"
-                ]
-            },
-            {
-                "title": "【陷阱系统】",
-                "items": [
-                    "• 尖刺陷阱：放在路径上，敌人经过时受到一次性伤害",
-                    "• 减速陷阱：放在路径上，持续10秒，敌人经过时减速",
-                    "• 陷阱需要放置在敌人路径上，持续一段时间后消失"
-                ]
-            },
-            {
-                "title": "【关卡系统】",
-                "items": [
-                    "• 游戏共30关，每关有固定波次",
-                    "• 通关前一关解锁下一关，同时解锁更多防御塔类型",
-                    "• 星级评价：剩余生命≥80%得3星，≥50%得2星，≥20%得1星",
-                    "• 按S键保存当前游戏进度"
-                ]
-            }
+        pages = [
+            [
+                {
+                    "title": "【基础操作】",
+                    "items": [
+                        "• 点击底部防御塔图标，然后点击地图空地放置防御塔",
+                        "• 点击已有防御塔可进行升级（最高5级）或出售（获得50%金币）",
+                        "• 点击\"开始波次\"按钮开始敌人进攻，击败所有敌人获得金币奖励",
+                        "• 按空格键暂停/继续游戏，按F键切换游戏速度（1x/2x/3x/4x）"
+                    ]
+                },
+                {
+                    "title": "【元素克制】",
+                    "items": [
+                        "• 火克土：火焰塔对土元素敌人造成双倍伤害",
+                        "• 水克火：寒冰塔对火元素敌人造成双倍伤害",
+                        "• 土克风：岩石塔对风元素敌人造成双倍伤害",
+                        "• 风克水：雷电塔对水元素敌人造成双倍伤害",
+                        "• 克制时伤害x2，被克制时伤害减半"
+                    ]
+                }
+            ],
+            [
+                {
+                    "title": "【防御塔系统（一）】",
+                    "items": [
+                        "• 箭塔：基础防御塔，射速快，适合初期使用",
+                        "• 火焰塔：火元素，高伤害，克制土元素敌人",
+                        "• 寒冰塔：水元素，带减速效果，克制火元素敌人",
+                        "• 岩石塔：土元素，高伤害，克制风元素敌人",
+                        "• 雷电塔：风元素，连锁攻击，克制水元素敌人",
+                        "• 冰冻塔：水元素，强力减速，持续4秒"
+                    ]
+                }
+            ],
+            [
+                {
+                    "title": "【防御塔系统（二）】",
+                    "items": [
+                        "• 毒塔：持续伤害，3秒内持续掉血",
+                        "• 太阳塔：范围攻击，对周围所有敌人造成伤害",
+                        "• 炮塔：溅射伤害，击中目标后伤害周围敌人",
+                        "• 多重箭塔：同时攻击多个目标",
+                        "• 水晶塔：高伤害单体攻击",
+                        "• 激光塔：穿透伤害，对一条直线上的敌人造成伤害"
+                    ]
+                }
+            ],
+            [
+                {
+                    "title": "【技能系统】",
+                    "items": [
+                        "• 全场冰冻：消耗100金币，冰冻所有敌人3秒",
+                        "• 流星雨：消耗150金币，召唤流星对所有敌人造成伤害",
+                        "• 金币雨：消耗50金币，获得100金币奖励",
+                        "• 技能仅在战斗波次中可用，有冷却时间"
+                    ]
+                },
+                {
+                    "title": "【陷阱系统】",
+                    "items": [
+                        "• 尖刺陷阱：放在路径上，敌人经过时受到一次性伤害",
+                        "• 减速陷阱：放在路径上，持续10秒，敌人经过时减速",
+                        "• 陷阱需要放置在敌人路径上，持续一段时间后消失"
+                    ]
+                },
+                {
+                    "title": "【关卡系统】",
+                    "items": [
+                        "• 游戏共30关，每关有固定波次",
+                        "• 通关前一关解锁下一关，同时解锁更多防御塔类型",
+                        "• 星级评价：剩余生命≥80%得3星，≥50%得2星，≥20%得1星",
+                        "• 按S键保存当前游戏进度"
+                    ]
+                }
+            ]
         ]
         
-        y_offset = popup_y + 105
-        max_lines = 27
-        current_lines = 0
+        total_pages = len(pages)
+        if self.instructions_page < 1:
+            self.instructions_page = 1
+        if self.instructions_page > total_pages:
+            self.instructions_page = total_pages
         
-        for section in sections:
-            if current_lines >= max_lines:
-                break
-            
+        current_page_data = pages[self.instructions_page - 1]
+        
+        y_offset = popup_y + 105
+        
+        for section in current_page_data:
             section_text = section_font.render(section["title"], True, GOLD)
             self.screen.blit(section_text, (popup_x + 40, y_offset))
             y_offset += 28
-            current_lines += 1
             
             for item in section["items"]:
-                if current_lines >= max_lines:
-                    break
                 item_text = text_font.render(item, True, (200, 200, 220))
                 self.screen.blit(item_text, (popup_x + 50, y_offset))
                 y_offset += 24
-                current_lines += 1
             
-            y_offset += 10
+            y_offset += 15
+        
+        mouse_pos = pygame.mouse.get_pos()
+        
+        self.prev_page_button = None
+        self.next_page_button = None
+        
+        btn_width = 100
+        btn_height = 40
+        btn_y = popup_y + popup_height - 65
+        
+        if total_pages > 1:
+            if self.instructions_page > 1:
+                self.prev_page_button = pygame.Rect(popup_x + 25, btn_y, btn_width, btn_height)
+                prev_hovered = self.prev_page_button.collidepoint(mouse_pos)
+                
+                if prev_hovered:
+                    pygame.draw.rect(self.screen, (80, 80, 100), self.prev_page_button, border_radius=8)
+                    pygame.draw.rect(self.screen, GOLD, self.prev_page_button, 3, border_radius=8)
+                else:
+                    pygame.draw.rect(self.screen, (60, 60, 80), self.prev_page_button, border_radius=8)
+                    pygame.draw.rect(self.screen, WHITE, self.prev_page_button, 2, border_radius=8)
+                
+                prev_text = self.small_font.render("上一页", True, WHITE)
+                prev_rect = prev_text.get_rect(center=self.prev_page_button.center)
+                self.screen.blit(prev_text, prev_rect)
+            
+            if self.instructions_page < total_pages:
+                self.next_page_button = pygame.Rect(popup_x + popup_width - 125, btn_y, btn_width, btn_height)
+                next_hovered = self.next_page_button.collidepoint(mouse_pos)
+                
+                if next_hovered:
+                    pygame.draw.rect(self.screen, (80, 80, 100), self.next_page_button, border_radius=8)
+                    pygame.draw.rect(self.screen, GOLD, self.next_page_button, 3, border_radius=8)
+                else:
+                    pygame.draw.rect(self.screen, (60, 60, 80), self.next_page_button, border_radius=8)
+                    pygame.draw.rect(self.screen, WHITE, self.next_page_button, 2, border_radius=8)
+                
+                next_text = self.small_font.render("下一页", True, WHITE)
+                next_rect = next_text.get_rect(center=self.next_page_button.center)
+                self.screen.blit(next_text, next_rect)
+        
+        page_font = get_chinese_font(18)
+        page_text = page_font.render(f"第 {self.instructions_page} 页 / 共 {total_pages} 页", True, (200, 200, 220))
+        page_text_rect = page_text.get_rect(center=(SCREEN_WIDTH // 2, btn_y + 20))
+        self.screen.blit(page_text, page_text_rect)
         
         self.close_instructions_button = pygame.Rect(
             SCREEN_WIDTH // 2 - 80, 
-            popup_y + popup_height - 65, 
+            btn_y, 
             160, 45
         )
         
-        mouse_pos = pygame.mouse.get_pos()
         close_hovered = self.close_instructions_button.collidepoint(mouse_pos)
         
         if close_hovered:
@@ -1259,8 +1316,17 @@ class TowerDefenseGame:
             return
         
         if self.show_instructions:
+            if hasattr(self, 'prev_page_button') and self.prev_page_button and self.prev_page_button.collidepoint(pos):
+                self.instructions_page -= 1
+                return
+            
+            if hasattr(self, 'next_page_button') and self.next_page_button and self.next_page_button.collidepoint(pos):
+                self.instructions_page += 1
+                return
+            
             if hasattr(self, 'close_instructions_button') and self.close_instructions_button.collidepoint(pos):
                 self.show_instructions = False
+                self.instructions_page = 1
             return
         
         if hasattr(self, 'achievement_button') and self.achievement_button.collidepoint(pos):
@@ -1269,6 +1335,7 @@ class TowerDefenseGame:
         
         if hasattr(self, 'instructions_button') and self.instructions_button.collidepoint(pos):
             self.show_instructions = True
+            self.instructions_page = 1
             return
         
         if hasattr(self, 'start_button') and self.start_button.collidepoint(pos):
@@ -1687,7 +1754,21 @@ class TowerDefenseGame:
     
     def handle_right_click(self, pos):
         if pos[1] >= SCREEN_HEIGHT - UI_HEIGHT:
+            self.inspected_enemy = None
+            self.inspected_tower = None
+            
+            for btn in self.ui.tower_buttons:
+                if btn["rect"].collidepoint(pos):
+                    if self.inspected_tower_type == btn["type"]:
+                        self.inspected_tower_type = None
+                    else:
+                        self.inspected_tower_type = btn["type"]
+                    return
+            
+            self.inspected_tower_type = None
             return
+        
+        self.inspected_tower_type = None
         
         clicked_enemy = None
         for enemy in self.enemy_spawner.enemies:
