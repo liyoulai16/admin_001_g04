@@ -15,6 +15,132 @@ from trap import TrapManager
 SAVE_FILE = "tower_defense_save.json"
 
 
+class FallingGold:
+    def __init__(self, x, target_y, amount, start_time):
+        self.x = x
+        self.y = -GOLD_DROP_SIZE
+        self.target_y = target_y
+        self.amount = amount
+        self.start_time = start_time
+        self.size = GOLD_DROP_SIZE
+        self.active = True
+        self.collected = False
+        self.fall_speed = 3.0
+        
+        self.rotation = 0
+        self.pulse_phase = random.random() * math.pi * 2
+        self.collect_animation = 0
+        self.collecting = False
+    
+    def update(self, current_time, game_speed=1.0):
+        if not self.active:
+            return
+        
+        if self.collecting:
+            self.collect_animation += 1
+            if self.collect_animation > 15:
+                self.active = False
+            return
+        
+        adjusted_speed = self.fall_speed * game_speed
+        if self.y < self.target_y:
+            self.y += adjusted_speed
+            if self.y > self.target_y:
+                self.y = self.target_y
+        
+        self.rotation += 0.05 * game_speed
+    
+    def is_clicked(self, pos):
+        if not self.active or self.collecting:
+            return False
+        
+        dx = pos[0] - self.x
+        dy = pos[1] - self.y
+        distance = math.sqrt(dx * dx + dy * dy)
+        return distance <= self.size + 5
+    
+    def collect(self):
+        if self.collecting:
+            return 0
+        self.collecting = True
+        return self.amount
+    
+    def draw(self, screen):
+        if not self.active:
+            return
+        
+        current_time = pygame.time.get_ticks()
+        
+        if self.collecting:
+            scale = 1.0 + self.collect_animation * 0.1
+            alpha = 255 - self.collect_animation * 17
+            size = int(self.size * scale)
+            
+            collect_surf = pygame.Surface((size * 2 + 20, size * 2 + 20), pygame.SRCALPHA)
+            center_x = size + 10
+            center_y = size + 10
+            
+            for layer in range(3, 0, -1):
+                layer_size = size + layer * 3
+                layer_alpha = int(alpha * (layer / 5))
+                pygame.draw.circle(collect_surf, YELLOW + (layer_alpha,),
+                                 (center_x, center_y), layer_size)
+            
+            pygame.draw.circle(collect_surf, GOLD + (alpha,),
+                             (center_x, center_y), size)
+            pygame.draw.circle(collect_surf, (255, 240, 100) + (alpha,),
+                             (center_x - size // 3, center_y - size // 3), size // 3)
+            
+            screen.blit(collect_surf, (self.x - size - 10, self.y - size - 10))
+            
+            font = get_chinese_font(20)
+            plus_text = font.render(f"+{self.amount}", True, YELLOW)
+            plus_alpha = max(0, alpha)
+            plus_surf = pygame.Surface((plus_text.get_width() + 10, plus_text.get_height() + 10), pygame.SRCALPHA)
+            plus_surf.blit(plus_text, (5, 5))
+            plus_surf.set_alpha(plus_alpha)
+            screen.blit(plus_surf, (self.x - plus_text.get_width() // 2, 
+                                   self.y - size - 30 - self.collect_animation * 3))
+            return
+        
+        pulse = (math.sin(current_time / 200 + self.pulse_phase) + 1) / 2
+        glow_size = self.size + 8 + int(pulse * 4)
+        
+        glow_surf = pygame.Surface((glow_size * 2 + 10, glow_size * 2 + 10), pygame.SRCALPHA)
+        glow_center = glow_size + 5
+        
+        for layer in range(3, 0, -1):
+            layer_size = glow_size - layer * 3
+            layer_alpha = 20 + layer * 15
+            pygame.draw.circle(glow_surf, GOLD + (layer_alpha,),
+                             (glow_center, glow_center), layer_size)
+        
+        screen.blit(glow_surf, (self.x - glow_size - 5, self.y - glow_size - 5))
+        
+        gold_surf = pygame.Surface((self.size * 2 + 10, self.size * 2 + 10), pygame.SRCALPHA)
+        gold_center = self.size + 5
+        
+        pygame.draw.circle(gold_surf, DARK_GOLD,
+                         (gold_center, gold_center), self.size)
+        pygame.draw.circle(gold_surf, GOLD,
+                         (gold_center, gold_center), self.size - 3)
+        pygame.draw.circle(gold_surf, (255, 240, 150),
+                         (gold_center, gold_center), self.size - 6)
+        
+        pygame.draw.circle(gold_surf, (255, 255, 200),
+                         (gold_center - self.size // 3, gold_center - self.size // 3), 
+                         self.size // 3)
+        
+        font = get_chinese_font(16)
+        text = font.render("$", True, (150, 100, 0))
+        text_rect = text.get_rect(center=(gold_center, gold_center))
+        gold_surf.blit(text, text_rect)
+        
+        rotated_surf = pygame.transform.rotate(gold_surf, math.degrees(self.rotation) % 360)
+        rotated_rect = rotated_surf.get_rect(center=(self.x, self.y))
+        screen.blit(rotated_surf, rotated_rect)
+
+
 class TowerDefenseGame:
     def __init__(self):
         pygame.init()
@@ -95,6 +221,10 @@ class TowerDefenseGame:
         
         # 成就界面状态
         self.show_achievements = False
+        
+        # 掉落金币系统
+        self.falling_golds = []
+        self.last_gold_drop_time = 0
         
         # 加载保存的进度
         self.load_progress()
@@ -292,6 +422,9 @@ class TowerDefenseGame:
         self.total_skills_used = 0
         self.total_towers_built = 0
         self.used_max_speed = False
+        
+        self.falling_golds = []
+        self.last_gold_drop_time = 0
     
     def get_max_waves_for_level(self):
         return LEVELS[self.current_level]["waves"]
@@ -381,6 +514,7 @@ class TowerDefenseGame:
         self.wave_start_time = pygame.time.get_ticks()
         self.enemies_to_spawn = self.get_wave_enemies(self.wave)
         self.last_enemy_spawn = 0
+        self.last_gold_drop_time = self.wave_start_time
         self.skill_manager.set_battle_wave(True, self.wave_start_time)
     
     def get_wave_enemies(self, wave_num):
@@ -435,11 +569,18 @@ class TowerDefenseGame:
         if self.wave_in_progress:
             self.spawn_enemy()
             
+            # 生成掉落金币
+            if current_time - self.last_gold_drop_time >= GOLD_DROP_INTERVAL:
+                self.spawn_gold(current_time)
+            
             # 检查波次是否结束
             if not self.enemies_to_spawn and len(self.enemy_spawner.enemies) == 0:
                 self.wave_in_progress = False
                 self.skill_manager.set_battle_wave(False, current_time)
                 self.wave += 1
+                
+                # 清除未收集的金币
+                self.falling_golds = []
                 
                 # 检查是否完成当前关卡
                 max_waves = self.get_max_waves_for_level()
@@ -472,7 +613,8 @@ class TowerDefenseGame:
                 current_time, 
                 self.target_decoration,
                 self.game_map,
-                self.targeted_enemy
+                self.targeted_enemy,
+                self.game_speed
             )
             if gold_earned > 0:
                 self.gold += gold_earned
@@ -483,10 +625,39 @@ class TowerDefenseGame:
                 self.targeted_enemy = None
         
         # 更新技能
-        self.skill_manager.update(current_time, self.enemy_spawner.enemies)
+        self.skill_manager.update(current_time, self.enemy_spawner.enemies, self.game_speed)
         
         # 更新陷阱
         self.trap_manager.update(current_time, self.enemy_spawner.enemies)
+        
+        # 更新掉落金币
+        self.update_falling_golds(current_time)
+    
+    def spawn_gold(self, current_time):
+        self.last_gold_drop_time = current_time
+        
+        margin = 50
+        x = random.randint(margin, SCREEN_WIDTH - margin)
+        target_y = random.randint(100, SCREEN_HEIGHT - UI_HEIGHT - 100)
+        
+        falling_gold = FallingGold(x, target_y, GOLD_DROP_AMOUNT, current_time)
+        self.falling_golds.append(falling_gold)
+    
+    def update_falling_golds(self, current_time):
+        for gold in self.falling_golds[:]:
+            gold.update(current_time, self.game_speed)
+            if not gold.active:
+                self.falling_golds.remove(gold)
+    
+    def collect_gold(self, pos):
+        for gold in self.falling_golds[:]:
+            if gold.is_clicked(pos):
+                amount = gold.collect()
+                if amount > 0:
+                    self.gold += amount
+                    self.total_gold_earned += amount
+                return True
+        return False
     
     def draw(self):
         # 绘制背景
@@ -506,6 +677,10 @@ class TowerDefenseGame:
         
         # 绘制流星效果
         self.skill_manager.draw_meteors(self.screen)
+        
+        # 绘制掉落金币
+        for gold in self.falling_golds:
+            gold.draw(self.screen)
         
         # 绘制选中敌人的视觉效果
         if self.targeted_enemy and self.targeted_enemy.health > 0:
@@ -904,12 +1079,12 @@ class TowerDefenseGame:
         
         achievements = list(ACHIEVEMENTS.items())
         cols = 2
-        rows = 3
-        achievement_width = (panel_width - 80) // cols
-        achievement_height = 120
+        rows = 5
+        achievement_width = (panel_width - 100) // cols
+        achievement_height = 85
         
-        start_x = panel_x + 35
-        start_y = panel_y + 170
+        start_x = panel_x + 40
+        start_y = panel_y + 165
         
         self.achievement_buttons = []
         
@@ -920,8 +1095,8 @@ class TowerDefenseGame:
             if row >= rows:
                 break
             
-            a_x = start_x + col * (achievement_width + 10)
-            a_y = start_y + row * (achievement_height + 10)
+            a_x = start_x + col * (achievement_width + 15)
+            a_y = start_y + row * (achievement_height + 5)
             
             a_rect = pygame.Rect(a_x, a_y, achievement_width, achievement_height)
             is_unlocked = achievement_id in self.unlocked_achievements
@@ -946,47 +1121,47 @@ class TowerDefenseGame:
                 pygame.draw.rect(self.screen, (50, 50, 70), a_rect, border_radius=10)
                 pygame.draw.rect(self.screen, achievement["color"], a_rect, 2, border_radius=10)
                 
-                icon_font = get_chinese_font(40)
+                icon_font = get_chinese_font(36)
                 icon_text = icon_font.render(ACHIEVEMENT_ICONS.get(achievement["icon"], "⭐"), True, achievement["color"])
-                icon_rect = icon_text.get_rect(center=(a_x + 35, a_y + achievement_height // 2))
+                icon_rect = icon_text.get_rect(center=(a_x + 32, a_y + achievement_height // 2))
                 self.screen.blit(icon_text, icon_rect)
                 
-                name_font = get_chinese_font(20)
+                name_font = get_chinese_font(18)
                 name_text = name_font.render(achievement["name"], True, WHITE)
-                name_rect = name_text.get_rect(topleft=(a_x + 70, a_y + 25))
+                name_rect = name_text.get_rect(topleft=(a_x + 65, a_y + 15))
                 self.screen.blit(name_text, name_rect)
                 
-                desc_font = get_chinese_font(16)
+                desc_font = get_chinese_font(14)
                 desc_text = desc_font.render(achievement["description"], True, (180, 180, 200))
-                desc_rect = desc_text.get_rect(topleft=(a_x + 70, a_y + 50))
+                desc_rect = desc_text.get_rect(topleft=(a_x + 65, a_y + 35))
                 self.screen.blit(desc_text, desc_rect)
                 
-                status_font = get_chinese_font(14)
+                status_font = get_chinese_font(12)
                 status_text = status_font.render("✓ 已解锁", True, (0, 255, 100))
-                status_rect = status_text.get_rect(topleft=(a_x + 70, a_y + 75))
+                status_rect = status_text.get_rect(topleft=(a_x + 65, a_y + 55))
                 self.screen.blit(status_text, status_rect)
             else:
                 pygame.draw.rect(self.screen, (35, 35, 45), a_rect, border_radius=10)
                 pygame.draw.rect(self.screen, (60, 60, 70), a_rect, 2, border_radius=10)
                 
-                lock_icon_font = get_chinese_font(36)
+                lock_icon_font = get_chinese_font(32)
                 lock_icon_text = lock_icon_font.render(ACHIEVEMENT_ICONS.get(achievement["icon"], "⭐"), True, (60, 60, 80))
-                lock_icon_rect = lock_icon_text.get_rect(center=(a_x + 35, a_y + achievement_height // 2))
+                lock_icon_rect = lock_icon_text.get_rect(center=(a_x + 32, a_y + achievement_height // 2))
                 self.screen.blit(lock_icon_text, lock_icon_rect)
                 
-                name_font = get_chinese_font(20)
+                name_font = get_chinese_font(18)
                 name_text = name_font.render(achievement["name"], True, (150, 150, 170))
-                name_rect = name_text.get_rect(topleft=(a_x + 70, a_y + 25))
+                name_rect = name_text.get_rect(topleft=(a_x + 65, a_y + 15))
                 self.screen.blit(name_text, name_rect)
                 
-                desc_font = get_chinese_font(16)
+                desc_font = get_chinese_font(14)
                 desc_text = desc_font.render(achievement["description"], True, (120, 120, 140))
-                desc_rect = desc_text.get_rect(topleft=(a_x + 70, a_y + 50))
+                desc_rect = desc_text.get_rect(topleft=(a_x + 65, a_y + 35))
                 self.screen.blit(desc_text, desc_rect)
                 
-                status_font = get_chinese_font(14)
+                status_font = get_chinese_font(12)
                 status_text = status_font.render("未解锁 🔒", True, (180, 100, 100))
-                status_rect = status_text.get_rect(topleft=(a_x + 70, a_y + 75))
+                status_rect = status_text.get_rect(topleft=(a_x + 65, a_y + 55))
                 self.screen.blit(status_text, status_rect)
         
         back_btn_width = 150
@@ -1670,6 +1845,9 @@ class TowerDefenseGame:
             return
     
     def handle_playing_click(self, pos):
+        if self.collect_gold(pos):
+            return
+        
         if self.selected_tower:
             if hasattr(self.ui, 'upgrade_button') and self.ui.upgrade_button and self.ui.upgrade_button.collidepoint(pos):
                 upgrade_cost = self.selected_tower.get_upgrade_cost()

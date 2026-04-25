@@ -191,6 +191,8 @@ class SkillManager:
         self.is_paused = False
         self.pause_time = 0
         self.in_battle_wave = False
+        self.game_speed = 1.0
+        self.last_actual_time = 0
     
     def use_skill(self, skill_type, current_time, gold, game):
         config = SKILLS.get(skill_type)
@@ -200,16 +202,15 @@ class SkillManager:
         if not self.in_battle_wave:
             return False
         
-        if skill_type in self.cooldowns:
-            if current_time < self.cooldowns[skill_type]:
-                return False
+        if self.cooldown_remaining.get(skill_type, 0) > 0:
+            return False
         
         if gold < config["cost"]:
             return False
         
         game.gold -= config["cost"]
-        self.cooldowns[skill_type] = current_time + config["cooldown"]
         self.cooldown_remaining[skill_type] = config["cooldown"]
+        self.cooldowns[skill_type] = current_time + config["cooldown"]
         
         self.activate_skill(skill_type, current_time, game)
         
@@ -220,39 +221,19 @@ class SkillManager:
             return
         self.is_paused = True
         self.pause_time = current_time
-        
-        for skill_type in self.cooldowns:
-            remaining = self.cooldowns[skill_type] - current_time
-            if remaining > 0:
-                self.cooldown_remaining[skill_type] = remaining
-            else:
-                self.cooldown_remaining[skill_type] = 0
     
     def resume_cooldowns(self, current_time):
         if not self.is_paused:
             return
         self.is_paused = False
-        
-        for skill_type in self.cooldown_remaining:
-            remaining = self.cooldown_remaining.get(skill_type, 0)
-            if remaining > 0:
-                self.cooldowns[skill_type] = current_time + remaining
+        self.last_actual_time = current_time
     
     def set_battle_wave(self, in_wave, current_time=0):
         if in_wave and not self.in_battle_wave:
             self.in_battle_wave = True
-            for skill_type in list(self.cooldown_remaining.keys()):
-                remaining = self.cooldown_remaining.get(skill_type, 0)
-                if remaining > 0:
-                    self.cooldowns[skill_type] = current_time + remaining
+            self.last_actual_time = current_time
         elif not in_wave and self.in_battle_wave:
             self.in_battle_wave = False
-            for skill_type in list(self.cooldowns.keys()):
-                remaining = self.cooldowns[skill_type] - current_time
-                if remaining > 0:
-                    self.cooldown_remaining[skill_type] = remaining
-                else:
-                    self.cooldown_remaining[skill_type] = 0
     
     def activate_skill(self, skill_type, current_time, game):
         if skill_type == "freeze":
@@ -304,15 +285,22 @@ class SkillManager:
             self.meteors.append(meteor)
     
     def get_cooldown_remaining(self, skill_type, current_time):
-        if self.is_paused or not self.in_battle_wave:
-            return max(0, self.cooldown_remaining.get(skill_type, 0))
-        
-        if skill_type in self.cooldowns:
-            remaining = self.cooldowns[skill_type] - current_time
-            return max(0, remaining)
-        return 0
+        return max(0, self.cooldown_remaining.get(skill_type, 0))
     
-    def update(self, current_time, enemies):
+    def update(self, current_time, enemies, game_speed=1.0):
+        if self.last_actual_time == 0:
+            self.last_actual_time = current_time
+        
+        delta_time = current_time - self.last_actual_time
+        self.last_actual_time = current_time
+        
+        if not self.is_paused and self.in_battle_wave:
+            for skill_type in list(self.cooldown_remaining.keys()):
+                if self.cooldown_remaining[skill_type] > 0:
+                    self.cooldown_remaining[skill_type] -= delta_time * game_speed
+                    if self.cooldown_remaining[skill_type] < 0:
+                        self.cooldown_remaining[skill_type] = 0
+        
         for effect in self.active_effects[:]:
             if current_time >= effect["end_time"]:
                 self.active_effects.remove(effect)
