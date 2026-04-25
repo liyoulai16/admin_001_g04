@@ -544,3 +544,101 @@ DECORATION_CONFIG = {
         "attackable": False
     }
 }
+
+# 成就配置
+ACHIEVEMENTS = {
+    "first_win": {
+        "id": "first_win",
+        "name": "初出茅庐",
+        "description": "首次通过任意关卡",
+        "icon": "trophy",
+        "color": GOLD,
+        "unlock_condition": lambda game: game.highest_unlocked_level >= 2
+    },
+    "level_10": {
+        "id": "level_10",
+        "name": "小有成就",
+        "description": "通过第10关",
+        "icon": "star",
+        "color": CYAN,
+        "unlock_condition": lambda game: game.highest_unlocked_level >= 11
+    },
+    "level_20": {
+        "id": "level_20",
+        "name": "身经百战",
+        "description": "通过第20关",
+        "icon": "medal",
+        "color": MAGENTA,
+        "unlock_condition": lambda game: game.highest_unlocked_level >= 21
+    },
+    "level_30": {
+        "id": "level_30",
+        "name": "塔防大师",
+        "description": "通过全部30关",
+        "icon": "crown",
+        "color": RED,
+        "unlock_condition": lambda game: game.highest_unlocked_level >= 31
+    },
+    "perfect_level": {
+        "id": "perfect_level",
+        "name": "完美防守",
+        "description": "任意关卡获得3星评价",
+        "icon": "diamond",
+        "color": YELLOW,
+        "unlock_condition": lambda game: any(stars == 3 for stars in game.level_stars.values())
+    },
+    "gold_hunter": {
+        "id": "gold_hunter",
+        "name": "黄金猎人",
+        "description": "单局游戏获得1000金币",
+        "icon": "coin",
+        "color": DARK_GOLD,
+        "unlock_condition": lambda game: game.total_gold_earned >= 1000 if hasattr(game, 'total_gold_earned') else False
+    },
+    "enemy_slayer": {
+        "id": "enemy_slayer",
+        "name": "敌人杀手",
+        "description": "单局游戏消灭50个敌人",
+        "icon": "sword",
+        "color": RED,
+        "unlock_condition": lambda game: game.total_enemies_killed >= 50 if hasattr(game, 'total_enemies_killed') else False
+    },
+    "skill_master": {
+        "id": "skill_master",
+        "name": "技能大师",
+        "description": "单局游戏使用10次技能",
+        "icon": "magic",
+        "color": PURPLE,
+        "unlock_condition": lambda game: game.total_skills_used >= 10 if hasattr(game, 'total_skills_used') else False
+    },
+    "tower_builder": {
+        "id": "tower_builder",
+        "name": "建筑大师",
+        "description": "单局游戏建造15座防御塔",
+        "icon": "tower",
+        "color": BROWN,
+        "unlock_condition": lambda game: game.total_towers_built >= 15 if hasattr(game, 'total_towers_built') else False
+    },
+    "speed_demon": {
+        "id": "speed_demon",
+        "name": "疾风骤雨",
+        "description": "使用4倍速完成任意关卡",
+        "icon": "lightning",
+        "color": CYAN,
+        "unlock_condition": lambda game: game.used_max_speed if hasattr(game, 'used_max_speed') else False
+    }
+}
+
+# 成就图标类型
+ACHIEVEMENT_ICONS = {
+    "trophy": "🏆",
+    "star": "⭐",
+    "medal": "🎖️",
+    "crown": "👑",
+    "diamond": "💎",
+    "coin": "🪙",
+    "sword": "⚔️",
+    "magic": "✨",
+    "tower": "🏰",
+    "lightning": "⚡"
+}

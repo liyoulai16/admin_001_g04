@@ -80,6 +80,17 @@ class TowerDefenseGame:
         # 查看属性的敌人（右键点击）
         self.inspected_enemy = None
         
+        # 成就系统
+        self.unlocked_achievements = []
+        self.total_gold_earned = 0
+        self.total_enemies_killed = 0
+        self.total_skills_used = 0
+        self.total_towers_built = 0
+        self.used_max_speed = False
+        
+        # 成就界面状态
+        self.show_achievements = False
+        
         # 加载保存的进度
         self.load_progress()
     
@@ -87,7 +98,8 @@ class TowerDefenseGame:
         save_data = {
             "highest_unlocked_level": self.highest_unlocked_level,
             "current_map_index": self.current_map_index,
-            "level_stars": self.level_stars
+            "level_stars": self.level_stars,
+            "unlocked_achievements": self.unlocked_achievements
         }
         try:
             with open(SAVE_FILE, 'w', encoding='utf-8') as f:
@@ -106,6 +118,7 @@ class TowerDefenseGame:
                 self.highest_unlocked_level = save_data.get("highest_unlocked_level", 1)
                 self.current_map_index = save_data.get("current_map_index", 0)
                 self.level_stars = save_data.get("level_stars", {})
+                self.unlocked_achievements = save_data.get("unlocked_achievements", [])
             return True
         except Exception as e:
             print(f"加载进度失败: {e}")
@@ -268,6 +281,12 @@ class TowerDefenseGame:
         self.completed_gold_bonus = 0
         self.target_decoration = None
         self.targeted_enemy = None
+        
+        self.total_gold_earned = 0
+        self.total_enemies_killed = 0
+        self.total_skills_used = 0
+        self.total_towers_built = 0
+        self.used_max_speed = False
     
     def get_max_waves_for_level(self):
         return LEVELS[self.current_level]["waves"]
@@ -306,7 +325,9 @@ class TowerDefenseGame:
         
         if self.current_level < MAX_LEVELS:
             self.highest_unlocked_level = max(self.highest_unlocked_level, self.current_level + 1)
-            self.save_progress()
+        
+        self.check_achievements()
+        self.save_progress()
         
         self.gold += self.completed_gold_bonus
         self.game_state = LEVEL_COMPLETE
@@ -321,6 +342,27 @@ class TowerDefenseGame:
         current_index = speed_order.index(self.game_speed)
         next_index = (current_index + 1) % len(speed_order)
         self.game_speed = speed_order[next_index]
+        
+        if self.game_speed == GAME_SPEEDS["quad"]:
+            self.used_max_speed = True
+    
+    def check_achievements(self):
+        new_unlocks = []
+        
+        for achievement_id, achievement in ACHIEVEMENTS.items():
+            if achievement_id not in self.unlocked_achievements:
+                try:
+                    if achievement["unlock_condition"](self):
+                        self.unlocked_achievements.append(achievement_id)
+                        new_unlocks.append(achievement)
+                        print(f"成就解锁: {achievement['name']}")
+                except Exception as e:
+                    pass
+        
+        if new_unlocks:
+            self.save_progress()
+        
+        return new_unlocks
     
     def return_to_menu(self):
         self.game_state = MENU
@@ -334,6 +376,7 @@ class TowerDefenseGame:
         self.wave_start_time = pygame.time.get_ticks()
         self.enemies_to_spawn = self.get_wave_enemies(self.wave)
         self.last_enemy_spawn = 0
+        self.skill_manager.set_battle_wave(True)
     
     def get_wave_enemies(self, wave_num):
         enemies = []
@@ -373,10 +416,15 @@ class TowerDefenseGame:
                 self.last_enemy_spawn = current_time
     
     def update(self):
+        current_time = pygame.time.get_ticks()
+        
         if self.paused:
+            if not self.skill_manager.is_paused:
+                self.skill_manager.pause_cooldowns(current_time)
             return
         
-        current_time = pygame.time.get_ticks()
+        if self.skill_manager.is_paused:
+            self.skill_manager.resume_cooldowns(current_time)
         
         # 生成敌人
         if self.wave_in_progress:
@@ -385,6 +433,7 @@ class TowerDefenseGame:
             # 检查波次是否结束
             if not self.enemies_to_spawn and len(self.enemy_spawner.enemies) == 0:
                 self.wave_in_progress = False
+                self.skill_manager.set_battle_wave(False)
                 self.wave += 1
                 
                 # 检查是否完成当前关卡
@@ -407,6 +456,8 @@ class TowerDefenseGame:
             elif enemy.health <= 0:
                 self.gold += enemy.gold
                 self.score += enemy.gold
+                self.total_gold_earned += enemy.gold
+                self.total_enemies_killed += 1
                 self.enemy_spawner.enemies.remove(enemy)
         
         # 更新塔（应用游戏速度）
@@ -694,6 +745,39 @@ class TowerDefenseGame:
         
         mouse_pos = pygame.mouse.get_pos()
         
+        achievement_btn_width = 120
+        achievement_btn_height = 50
+        self.achievement_button = pygame.Rect(
+            SCREEN_WIDTH - achievement_btn_width - 20,
+            20,
+            achievement_btn_width,
+            achievement_btn_height
+        )
+        achievement_hovered = self.achievement_button.collidepoint(mouse_pos)
+        
+        if achievement_hovered:
+            pygame.draw.rect(self.screen, (180, 140, 0), self.achievement_button, border_radius=10)
+            pygame.draw.rect(self.screen, GOLD, self.achievement_button, 3, border_radius=10)
+        else:
+            pygame.draw.rect(self.screen, (120, 100, 30), self.achievement_button, border_radius=10)
+            pygame.draw.rect(self.screen, DARK_GOLD, self.achievement_button, 2, border_radius=10)
+        
+        achievement_font = get_chinese_font(22)
+        achievement_text = achievement_font.render("成就 🏆", True, YELLOW)
+        achievement_text_rect = achievement_text.get_rect(center=self.achievement_button.center)
+        self.screen.blit(achievement_text, achievement_text_rect)
+        
+        unlocked_count = len(self.unlocked_achievements)
+        total_count = len(ACHIEVEMENTS)
+        progress_font = get_chinese_font(16)
+        progress_text = progress_font.render(f"{unlocked_count}/{total_count}", True, WHITE)
+        progress_rect = progress_text.get_rect(
+            centerx=self.achievement_button.centerx,
+            top=self.achievement_button.bottom + 5
+        )
+        pygame.draw.rect(self.screen, (40, 40, 60, 180), progress_rect.inflate(10, 4), border_radius=5)
+        self.screen.blit(progress_text, progress_rect)
+        
         btn_width = 280
         btn_height = 80
         btn_spacing = 40
@@ -733,8 +817,193 @@ class TowerDefenseGame:
             tip_text = tip_font.render("提示: 游戏中按S键保存进度", True, (200, 200, 220))
             self.screen.blit(tip_text, (20, SCREEN_HEIGHT - 30))
         
+        if self.show_achievements:
+            self.draw_achievements()
+            return
+        
         if self.show_instructions:
             self.draw_instructions_popup()
+        
+        pygame.display.flip()
+    
+    def draw_achievements(self):
+        self.draw_decorative_background()
+        
+        mouse_pos = pygame.mouse.get_pos()
+        current_time = pygame.time.get_ticks()
+        
+        overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 80))
+        self.screen.blit(overlay, (0, 0))
+        
+        panel_width = 900
+        panel_height = 700
+        panel_x = SCREEN_WIDTH // 2 - panel_width // 2
+        panel_y = SCREEN_HEIGHT // 2 - panel_height // 2
+        
+        panel_rect = pygame.Rect(panel_x, panel_y, panel_width, panel_height)
+        
+        panel_glow = pygame.Surface((panel_width + 20, panel_height + 20), pygame.SRCALPHA)
+        for glow_layer in range(4, 0, -1):
+            glow_alpha = 10 + glow_layer * 5
+            pygame.draw.rect(panel_glow, (255, 215, 0, glow_alpha),
+                           (glow_layer, glow_layer, 
+                            panel_width + (4 - glow_layer) * 2, 
+                            panel_height + (4 - glow_layer) * 2),
+                           border_radius=15)
+        self.screen.blit(panel_glow, (panel_x - 10, panel_y - 10))
+        
+        pygame.draw.rect(self.screen, (35, 35, 50), panel_rect, border_radius=15)
+        pygame.draw.rect(self.screen, (80, 80, 100), panel_rect, 3, border_radius=15)
+        
+        title_bg_rect = pygame.Rect(panel_x + 20, panel_y + 20, panel_width - 40, 60)
+        pygame.draw.rect(self.screen, (45, 45, 65), title_bg_rect, border_radius=10)
+        pygame.draw.rect(self.screen, GOLD, title_bg_rect, 2, border_radius=10)
+        
+        title_text = self.font.render("成就系统", True, GOLD)
+        title_rect = title_text.get_rect(center=(SCREEN_WIDTH // 2, panel_y + 50))
+        
+        title_shadow = self.font.render("成就系统", True, (100, 80, 0))
+        self.screen.blit(title_shadow, (title_rect.x + 2, title_rect.y + 2))
+        self.screen.blit(title_text, title_rect)
+        
+        unlocked_count = len(self.unlocked_achievements)
+        total_count = len(ACHIEVEMENTS)
+        progress_font = get_chinese_font(24)
+        progress_text = progress_font.render(f"已解锁: {unlocked_count}/{total_count}", True, WHITE)
+        progress_rect = progress_text.get_rect(center=(SCREEN_WIDTH // 2, panel_y + 100))
+        
+        progress_bar_bg = pygame.Rect(panel_x + 150, panel_y + 115, panel_width - 300, 25)
+        pygame.draw.rect(self.screen, (25, 25, 35), progress_bar_bg, border_radius=8)
+        
+        if total_count > 0:
+            progress_ratio = unlocked_count / total_count
+            progress_fill_width = int((panel_width - 300) * progress_ratio)
+            if progress_fill_width > 0:
+                progress_fill = pygame.Rect(panel_x + 150, panel_y + 115, progress_fill_width, 25)
+                if progress_ratio >= 1.0:
+                    fill_color = GOLD
+                elif progress_ratio >= 0.5:
+                    fill_color = (0, 200, 0)
+                else:
+                    fill_color = (0, 150, 200)
+                pygame.draw.rect(self.screen, fill_color, progress_fill, border_radius=8)
+        
+        pygame.draw.rect(self.screen, (80, 80, 100), progress_bar_bg, 2, border_radius=8)
+        self.screen.blit(progress_text, progress_rect)
+        
+        achievement_list_rect = pygame.Rect(panel_x + 30, panel_y + 160, panel_width - 60, panel_height - 250)
+        pygame.draw.rect(self.screen, (25, 25, 35), achievement_list_rect, border_radius=10)
+        pygame.draw.rect(self.screen, (60, 60, 80), achievement_list_rect, 1, border_radius=10)
+        
+        achievements = list(ACHIEVEMENTS.items())
+        cols = 2
+        rows = 3
+        achievement_width = (panel_width - 80) // cols
+        achievement_height = 120
+        
+        start_x = panel_x + 35
+        start_y = panel_y + 170
+        
+        self.achievement_buttons = []
+        
+        for idx, (achievement_id, achievement) in enumerate(achievements):
+            col = idx % cols
+            row = idx // cols
+            
+            if row >= rows:
+                break
+            
+            a_x = start_x + col * (achievement_width + 10)
+            a_y = start_y + row * (achievement_height + 10)
+            
+            a_rect = pygame.Rect(a_x, a_y, achievement_width, achievement_height)
+            is_unlocked = achievement_id in self.unlocked_achievements
+            is_hovered = a_rect.collidepoint(mouse_pos)
+            
+            self.achievement_buttons.append({
+                "rect": a_rect,
+                "achievement_id": achievement_id,
+                "achievement": achievement,
+                "unlocked": is_unlocked
+            })
+            
+            if is_unlocked:
+                if is_hovered:
+                    pulse = (math.sin(current_time / 300) + 1) / 2
+                    pulse_alpha = int(20 * pulse)
+                    hover_glow = pygame.Surface((achievement_width + 10, achievement_height + 10), pygame.SRCALPHA)
+                    pygame.draw.rect(hover_glow, achievement["color"] + (pulse_alpha + 30,),
+                                   (5, 5, achievement_width, achievement_height), border_radius=10)
+                    self.screen.blit(hover_glow, (a_x - 5, a_y - 5))
+                
+                pygame.draw.rect(self.screen, (50, 50, 70), a_rect, border_radius=10)
+                pygame.draw.rect(self.screen, achievement["color"], a_rect, 2, border_radius=10)
+                
+                icon_font = get_chinese_font(40)
+                icon_text = icon_font.render(ACHIEVEMENT_ICONS.get(achievement["icon"], "⭐"), True, achievement["color"])
+                icon_rect = icon_text.get_rect(center=(a_x + 35, a_y + achievement_height // 2))
+                self.screen.blit(icon_text, icon_rect)
+                
+                name_font = get_chinese_font(20)
+                name_text = name_font.render(achievement["name"], True, WHITE)
+                name_rect = name_text.get_rect(topleft=(a_x + 70, a_y + 25))
+                self.screen.blit(name_text, name_rect)
+                
+                desc_font = get_chinese_font(16)
+                desc_text = desc_font.render(achievement["description"], True, (180, 180, 200))
+                desc_rect = desc_text.get_rect(topleft=(a_x + 70, a_y + 50))
+                self.screen.blit(desc_text, desc_rect)
+                
+                status_font = get_chinese_font(14)
+                status_text = status_font.render("✓ 已解锁", True, (0, 255, 100))
+                status_rect = status_text.get_rect(topleft=(a_x + 70, a_y + 75))
+                self.screen.blit(status_text, status_rect)
+            else:
+                pygame.draw.rect(self.screen, (35, 35, 45), a_rect, border_radius=10)
+                pygame.draw.rect(self.screen, (60, 60, 70), a_rect, 2, border_radius=10)
+                
+                lock_icon_font = get_chinese_font(36)
+                lock_icon_text = lock_icon_font.render("🔒", True, (80, 80, 100))
+                lock_icon_rect = lock_icon_text.get_rect(center=(a_x + 35, a_y + achievement_height // 2))
+                self.screen.blit(lock_icon_text, lock_icon_rect)
+                
+                name_font = get_chinese_font(20)
+                name_text = name_font.render("???", True, (120, 120, 140))
+                name_rect = name_text.get_rect(topleft=(a_x + 70, a_y + 25))
+                self.screen.blit(name_text, name_rect)
+                
+                desc_font = get_chinese_font(16)
+                desc_text = desc_font.render("继续游戏以解锁", True, (100, 100, 120))
+                desc_rect = desc_text.get_rect(topleft=(a_x + 70, a_y + 50))
+                self.screen.blit(desc_text, desc_rect)
+                
+                status_font = get_chinese_font(14)
+                status_text = status_font.render("未解锁", True, (120, 120, 140))
+                status_rect = status_text.get_rect(topleft=(a_x + 70, a_y + 75))
+                self.screen.blit(status_text, status_rect)
+        
+        back_btn_width = 150
+        back_btn_height = 50
+        self.achievement_back_button = pygame.Rect(
+            SCREEN_WIDTH // 2 - back_btn_width // 2,
+            panel_y + panel_height - 70,
+            back_btn_width,
+            back_btn_height
+        )
+        back_hovered = self.achievement_back_button.collidepoint(mouse_pos)
+        
+        if back_hovered:
+            pygame.draw.rect(self.screen, (50, 100, 255), self.achievement_back_button, border_radius=10)
+            pygame.draw.rect(self.screen, GOLD, self.achievement_back_button, 3, border_radius=10)
+        else:
+            pygame.draw.rect(self.screen, BLUE, self.achievement_back_button, border_radius=10)
+            pygame.draw.rect(self.screen, WHITE, self.achievement_back_button, 2, border_radius=10)
+        
+        back_font = get_chinese_font(24)
+        back_text = back_font.render("返回", True, WHITE)
+        back_text_rect = back_text.get_rect(center=self.achievement_back_button.center)
+        self.screen.blit(back_text, back_text_rect)
         
         pygame.display.flip()
     
@@ -883,9 +1152,18 @@ class TowerDefenseGame:
         pygame.display.flip()
     
     def handle_menu_click(self, pos):
+        if self.show_achievements:
+            if hasattr(self, 'achievement_back_button') and self.achievement_back_button.collidepoint(pos):
+                self.show_achievements = False
+            return
+        
         if self.show_instructions:
             if hasattr(self, 'close_instructions_button') and self.close_instructions_button.collidepoint(pos):
                 self.show_instructions = False
+            return
+        
+        if hasattr(self, 'achievement_button') and self.achievement_button.collidepoint(pos):
+            self.show_achievements = True
             return
         
         if hasattr(self, 'instructions_button') and self.instructions_button.collidepoint(pos):
@@ -1291,6 +1569,7 @@ class TowerDefenseGame:
             if self.tower_manager.place_tower(grid_x, grid_y, self.selected_tower_type, self.gold):
                 tower_config = TOWER_TYPES[self.selected_tower_type]
                 self.gold -= tower_config["cost"]
+                self.total_towers_built += 1
                 self.selected_tower_type = None
             return
         
